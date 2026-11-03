@@ -312,11 +312,30 @@ class FocusPolicyEngineTest {
                 displayName = "Instagram",
                 remainingSessionSeconds = 240L,
                 remainingDailyQuotaSeconds = 1740L,
-                totalSessionSeconds = 240L
+                totalSessionSeconds = 300L
             ),
             resumeAction
         )
         assertTrue(engine.shouldRunTicker())
+
+        // Consome os 239s restantes
+        repeat(239) {
+            fakeTime.advanceSeconds(1)
+            engine.onSecondTick()
+        }
+
+        // Ao expirar a sessão retomada, deve aplicar o Cooldown TOTAL de 10 min (600s), sem reduzi-lo
+        fakeTime.advanceSeconds(1)
+        val kickAction = engine.onSecondTick()
+        assertEquals(
+            InterventionAction.KickToHome(appId = "instagram", reason = BlockReason.COOLDOWN_ACTIVE),
+            kickAction
+        )
+
+        fakeTime.advanceSeconds(2)
+        val blockAction = engine.onWindowPackageChanged("com.instagram.android") as InterventionAction.ShowHardBlock
+        assertEquals(BlockReason.COOLDOWN_ACTIVE, blockAction.reason)
+        assertEquals(598L, blockAction.remainingBlockSeconds)
     }
 
     @Test
@@ -519,7 +538,7 @@ class FocusPolicyEngineTest {
                 displayName = "Instagram",
                 remainingSessionSeconds = 270L,
                 remainingDailyQuotaSeconds = 1770L,
-                totalSessionSeconds = 270L
+                totalSessionSeconds = 300L
             ),
             resumedInstagram
         )
@@ -1054,6 +1073,88 @@ class FocusPolicyEngineTest {
 
         fakeTime.advanceDays(7)
         assertFalse(engine.getSettingsLockStatus().isLocked)
+    }
+
+    @Test
+    fun `sessao intermediaria pausada e retomada preserva cooldown proporcional correto ao ser concluida`() {
+        val group = FocusGroup(
+            id = FocusGroup.DEFAULT_GROUP_SOCIAL_ID,
+            name = "Redes Sociais",
+            appIds = setOf("instagram"),
+            mindfulPauseSeconds = 5,
+            sessionDurationMinutes = 10,
+            cooldownMinutes = 10,
+            dailyQuotaMinutes = 30
+        )
+        fakeStore.saveConfig(FocusConfig(groups = listOf(group), enabledAppIds = setOf("instagram")))
+
+        engine.onWindowPackageChanged("com.instagram.android")
+        repeat(5) {
+            fakeTime.advanceSeconds(1)
+            engine.onSecondTick()
+        }
+        engine.onConfirmStartSession(requestedDurationMinutes = 3)
+
+        // Usa 150s dos 180s (restam 30s)
+        repeat(150) {
+            fakeTime.advanceSeconds(1)
+            engine.onSecondTick()
+        }
+
+        // Sai para o Launcher e volta
+        engine.onWindowPackageChanged("com.android.launcher3")
+        fakeTime.advanceSeconds(5)
+        val resumed = engine.onWindowPackageChanged("com.instagram.android") as InterventionAction.ShowFloatingTimer
+        assertEquals(30L, resumed.remainingSessionSeconds)
+        assertEquals(180L, resumed.totalSessionSeconds)
+
+        // Consome os 30s restantes até zerar
+        repeat(29) {
+            fakeTime.advanceSeconds(1)
+            engine.onSecondTick()
+        }
+        fakeTime.advanceSeconds(1)
+        val kick = engine.onSecondTick()
+        assertEquals(InterventionAction.KickToHome("instagram", BlockReason.COOLDOWN_ACTIVE), kick)
+
+        // Cooldown proporcional preservado: 3/10 de 600s = 180s (3 min), mesmo após pausa
+        val block = engine.onWindowPackageChanged("com.instagram.android") as InterventionAction.ShowHardBlock
+        assertEquals(BlockReason.COOLDOWN_ACTIVE, block.reason)
+        assertEquals(180L, block.remainingBlockSeconds)
+    }
+
+    @Test
+    fun `saida voluntaria apos pausar e retomar calcula tempo total usado corretamente para bonus de cooldown`() {
+        engine.onWindowPackageChanged("com.instagram.android")
+        repeat(10) {
+            fakeTime.advanceSeconds(1)
+            engine.onSecondTick()
+        }
+        engine.onConfirmStartSession() // 300s (5 min)
+
+        // Usa 50s
+        repeat(50) {
+            fakeTime.advanceSeconds(1)
+            engine.onSecondTick()
+        }
+
+        // Pausa no Launcher e retoma
+        engine.onWindowPackageChanged("com.android.launcher3")
+        fakeTime.advanceSeconds(5)
+        engine.onWindowPackageChanged("com.instagram.android")
+
+        // Usa mais 20s (total acumulado = 70s, ou seja, > 60s)
+        repeat(20) {
+            fakeTime.advanceSeconds(1)
+            engine.onSecondTick()
+        }
+
+        // Sai voluntariamente: não deve zerar cooldown (pois uso total > 60s), deve aplicar metade (300s)
+        engine.onUserEndedSessionEarly()
+
+        val block = engine.onWindowPackageChanged("com.instagram.android") as InterventionAction.ShowHardBlock
+        assertEquals(BlockReason.COOLDOWN_ACTIVE, block.reason)
+        assertEquals(300L, block.remainingBlockSeconds)
     }
 
     private class FakeTimeProvider(

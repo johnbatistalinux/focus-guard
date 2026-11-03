@@ -115,3 +115,10 @@
 - [x] Task 16.4: [Overlay] Add 30s haptic pulse + inline exit cue + single-tap early exit in `FloatingPillView`, variable session duration buttons + Quiet Hours hard block in `BarrierView`, and plumbing in `OverlayController` / `FocusAccessibilityService`
 - [x] Task 16.5: [UI] Update `DashboardPresenter` for tapered quotas, add Tapering & Quiet Hours controls to `GroupConfigSheet`, create `CommitmentLockSheet`, and wire Ulysses Contract card in `SettingsScreen` + `MainActivity`
 - [x] Task 16.6: [Tests & Gate] Add comprehensive unit tests in `FocusPolicyEngineTest`, `FocusLimitsTest`, and `FocusPreferencesStoreTest`; pass `./gradlew testDebugUnitTest` and `./gradlew assembleDebug`
+
+## Milestone 17: v2.1.1 — Cooldown Integrity & Session Budget Preservation
+- [x] Task 17.1: [Domain] Add `chosenSessionSeconds` to `EngineState.InActiveSession` to preserve selected session duration across background pauses and app transitions
+- [x] Task 17.2: [Domain] Fix `computeCompletedSessionCooldownSeconds` and `interruptedCooldownSeconds` to evaluate `chosenSessionSeconds`, ensuring complete sessions enforce 100% of the configured cooldown
+- [x] Task 17.3: [Domain] Fix voluntary early exit bonus (`onUserEndedSessionEarly`) to calculate total session elapsed time against `chosenSessionSeconds`
+- [x] Task 17.4: [Overlay & UI] Pass `chosenSessionSeconds` to `ShowFloatingTimer` and `ActiveSessionSnapshot`, maintaining continuous progress and accurate dashboard display
+- [x] Task 17.5: [Tests & Release] Add regression tests in `FocusPolicyEngineTest`, bump version to 2.1.1 (versionCode 17), build release APK, and publish GitHub release

@@ -35,7 +35,8 @@ class FocusPolicyEngine(
             val baseUsedDailySeconds: Long = 0L,
             val baseAppUsedDailySeconds: Long = 0L,
             val baseGroupCooldownUntilMs: Long = 0L,
-            val baseAppCooldownUntilMs: Long = 0L
+            val baseAppCooldownUntilMs: Long = 0L,
+            val chosenSessionSeconds: Long = initialSessionSeconds
         ) : EngineState
 
         data class InHardBlock(
@@ -265,7 +266,7 @@ class FocusPolicyEngine(
                     remainingSessionSeconds = effectiveRemaining,
                     remainingDailyQuotaSeconds = liveRemainingDaily,
                     groupName = gName,
-                    totalSessionSeconds = existingSession.initialSessionSeconds
+                    totalSessionSeconds = existingSession.chosenSessionSeconds
                 )
             }
 
@@ -289,7 +290,7 @@ class FocusPolicyEngine(
                 remainingSessionSeconds = effectiveRemaining,
                 remainingDailyQuotaSeconds = remainingDailySeconds,
                 groupName = gName,
-                totalSessionSeconds = resumed.initialSessionSeconds
+                totalSessionSeconds = resumed.chosenSessionSeconds
             )
         }
 
@@ -564,7 +565,7 @@ class FocusPolicyEngine(
         val today = timeProvider.currentEpochDay()
 
         val unusedSeconds = state.remainingSessionSeconds.coerceAtLeast(0L)
-        val elapsedSessionSeconds = (state.initialSessionSeconds - unusedSeconds).coerceAtLeast(0L)
+        val elapsedSessionSeconds = (state.chosenSessionSeconds - unusedSeconds).coerceAtLeast(0L)
 
         val reward = store.getRewardState(today)
         store.saveRewardState(
@@ -583,8 +584,9 @@ class FocusPolicyEngine(
         }
         val cooldownUntil = if (discountedCooldownMs > 0L) nowMs + discountedCooldownMs else 0L
 
-        val flushedUsedDaily = state.baseUsedDailySeconds + elapsedSessionSeconds
-        val flushedAppUsedDaily = state.baseAppUsedDailySeconds + elapsedSessionSeconds
+        val segmentElapsed = (state.initialSessionSeconds - unusedSeconds).coerceAtLeast(0L)
+        val flushedUsedDaily = state.baseUsedDailySeconds + segmentElapsed
+        val flushedAppUsedDaily = state.baseAppUsedDailySeconds + segmentElapsed
 
         val (usage, appUsage) = getEffectiveUsage(state.app.id, group, today, nowMs)
         store.saveUsageState(usage.copy(usedDailySeconds = flushedUsedDaily, cooldownUntilRealtimeMs = cooldownUntil))
@@ -730,7 +732,7 @@ class FocusPolicyEngine(
                         remainingSessionSeconds = newRemainingSession,
                         remainingDailyQuotaSeconds = newRemainingDaily,
                         groupName = gName,
-                        totalSessionSeconds = state.initialSessionSeconds
+                        totalSessionSeconds = state.chosenSessionSeconds
                     )
                 }
             }
@@ -881,7 +883,7 @@ class FocusPolicyEngine(
             displayName = state.app.displayName,
             groupName = groupDisplayName(group),
             remainingSeconds = state.remainingSessionSeconds,
-            totalSeconds = state.initialSessionSeconds
+            totalSeconds = state.chosenSessionSeconds
         )
     }
 
@@ -1285,8 +1287,8 @@ class FocusPolicyEngine(
             return group.cooldownSeconds / 2L
         }
         val maxSessionSec = group.sessionDurationSeconds
-        if (maxSessionSec > 0L && state.initialSessionSeconds in 1L until maxSessionSec) {
-            val proportional = (group.cooldownSeconds * state.initialSessionSeconds) / maxSessionSec
+        if (maxSessionSec > 0L && state.chosenSessionSeconds in 1L until maxSessionSec) {
+            val proportional = (group.cooldownSeconds * state.chosenSessionSeconds) / maxSessionSec
             return proportional.coerceIn(minOf(60L, group.cooldownSeconds), group.cooldownSeconds)
         }
         return group.cooldownSeconds
