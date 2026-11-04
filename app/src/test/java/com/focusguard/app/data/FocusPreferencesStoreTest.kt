@@ -64,6 +64,10 @@ class FocusPreferencesStoreTest {
         assertEquals(1, config.sessionDurationMinutes)
         assertEquals(1, config.cooldownMinutes)
         assertEquals(240, config.dailyQuotaMinutes)
+
+        store.invalidateConfigCache()
+        backend.putInt("cfg_cooldown_min", 999)
+        assertEquals(480, store.getConfig().cooldownMinutes)
     }
 
     @Test

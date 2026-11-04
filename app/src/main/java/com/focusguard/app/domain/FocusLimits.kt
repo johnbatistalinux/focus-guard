@@ -7,7 +7,7 @@ package com.focusguard.app.domain
 object FocusLimits {
     val PAUSE_SECONDS: IntRange = 3..120
     val SESSION_MINUTES: IntRange = 1..60
-    val COOLDOWN_MINUTES: IntRange = 1..180
+    val COOLDOWN_MINUTES: IntRange = 1..480
     val DAILY_QUOTA_MINUTES: IntRange = 5..240
     val MINUTE_OF_DAY_RANGE: IntRange = 0..1439
 
@@ -130,5 +130,16 @@ object FocusLimits {
         val hours = safe / 60
         val mins = safe % 60
         return "${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}"
+    }
+
+    /**
+     * Formats a duration in minutes into a human-friendly label (`"45 min"`, `"1h"`, `"2h 30m"`, `"8h"`).
+     */
+    fun formatDurationMinutes(totalMinutes: Int): String {
+        val safe = totalMinutes.coerceAtLeast(0)
+        if (safe < 60) return "$safe min"
+        val hours = safe / 60
+        val mins = safe % 60
+        return if (mins == 0) "${hours}h" else "${hours}h ${mins}m"
     }
 }

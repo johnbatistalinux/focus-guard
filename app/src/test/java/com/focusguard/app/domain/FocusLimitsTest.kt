@@ -12,9 +12,25 @@ class FocusLimitsTest {
     fun `boundary constants match expected system ranges`() {
         assertEquals(3..120, FocusLimits.PAUSE_SECONDS)
         assertEquals(1..60, FocusLimits.SESSION_MINUTES)
-        assertEquals(1..180, FocusLimits.COOLDOWN_MINUTES)
+        assertEquals(1..480, FocusLimits.COOLDOWN_MINUTES)
         assertEquals(5..240, FocusLimits.DAILY_QUOTA_MINUTES)
         assertEquals(40, FocusLimits.MAX_ANCHOR_HABIT_LENGTH)
+    }
+
+    @Test
+    fun `formatDurationMinutes formats minutes and multi-hour cooldowns up to 8 hours`() {
+        assertEquals("15 min", FocusLimits.formatDurationMinutes(15))
+        assertEquals("59 min", FocusLimits.formatDurationMinutes(59))
+        assertEquals("1h", FocusLimits.formatDurationMinutes(60))
+        assertEquals("1h 30m", FocusLimits.formatDurationMinutes(90))
+        assertEquals("8h", FocusLimits.formatDurationMinutes(480))
+
+        val eightHourGroup = FocusGroup(
+            id = "social",
+            name = "Redes",
+            cooldownMinutes = 480
+        )
+        assertEquals(480L * 60L, eightHourGroup.cooldownSeconds)
     }
 
     @Test

@@ -144,10 +144,10 @@ class GroupConfigSheet(
             context.getString(R.string.group_config_cooldown),
             cooldownMin,
             FocusLimits.COOLDOWN_MINUTES,
-            context.getString(R.string.unit_minutes, cooldownMin)
+            FocusLimits.formatDurationMinutes(cooldownMin)
         ) { value, valueText ->
             cooldownMin = value
-            valueText.text = context.getString(R.string.unit_minutes, value)
+            valueText.text = FocusLimits.formatDurationMinutes(value)
             updatePresetsHighlight()
         }
         cooldownValText = cooldownText
@@ -436,7 +436,7 @@ class GroupConfigSheet(
         syncQuotaBar()
         syncTaperingBar()
         pauseValText.text = context.getString(R.string.unit_seconds, mindfulPauseSec)
-        cooldownValText.text = context.getString(R.string.unit_minutes, cooldownMin)
+        cooldownValText.text = FocusLimits.formatDurationMinutes(cooldownMin)
         updatePresetsHighlight()
     }
 

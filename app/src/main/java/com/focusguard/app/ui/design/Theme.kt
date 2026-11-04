@@ -297,8 +297,14 @@ fun View.hapticLight() {
     performHapticFeedback(feedback)
 }
 
-/** Formats a duration as a tabular `mm:ss` clock, clamped at zero. */
+/** Formats a duration as a tabular `mm:ss` (or `h:mm:ss` when >= 1 hour) clock, clamped at zero. */
 fun formatClock(totalSeconds: Long): String {
     val safe = totalSeconds.coerceAtLeast(0L)
+    if (safe >= 3600L) {
+        val hours = safe / 3600L
+        val minutes = (safe % 3600L) / 60L
+        val seconds = safe % 60L
+        return String.format(java.util.Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+    }
     return String.format(java.util.Locale.US, "%02d:%02d", safe / 60L, safe % 60L)
 }
