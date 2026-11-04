@@ -28,7 +28,7 @@ import com.focusguard.app.ui.design.button
 import com.focusguard.app.ui.design.dp
 import com.focusguard.app.ui.design.inputField
 import com.focusguard.app.ui.design.matchWrap
-import com.focusguard.app.ui.design.themedSeekBar
+import com.focusguard.app.ui.design.iosSlider
 import com.focusguard.app.ui.design.themedSwitch
 import com.focusguard.app.ui.design.hapticLight
 
@@ -379,7 +379,7 @@ class GroupConfigSheet(
         }
         top.addView(valueText)
         row.addView(top)
-        val seekBar = themedSeekBar(context, range, initial) { value ->
+        val seekBar = iosSlider(context, range, initial) { value ->
             onChange(value, valueText)
         }.apply {
             isEnabled = !isLocked
@@ -631,7 +631,7 @@ class GroupConfigSheet(
         if (canDelete) {
             footer.addView(
                 button(context, context.getString(R.string.group_config_delete), ButtonStyle.GHOST) {
-                    ConfirmSheet(
+                    IosAlert.confirm(
                         context,
                         context.getString(R.string.group_delete_title),
                         context.getString(R.string.group_delete_body),

@@ -366,12 +366,11 @@ class MainActivity : Activity() {
     }
 
     private fun confirmResetToday() {
-        ConfirmSheet(
+        IosAlert.confirm(
             this,
             getString(R.string.reset_today_title),
             getString(R.string.reset_today_body),
-            getString(R.string.reset_today_action)
-        ) {
+            getString(R.string.reset_today_action)) {
             store.resetTodayStats()
             FocusAccessibilityService.notifyConfigUpdated()
             refreshUi()
@@ -379,12 +378,11 @@ class MainActivity : Activity() {
     }
 
     private fun confirmResetAll() {
-        ConfirmSheet(
+        IosAlert.confirm(
             this,
             getString(R.string.reset_all_title),
             getString(R.string.reset_all_body),
-            getString(R.string.reset_all_action)
-        ) {
+            getString(R.string.reset_all_action)) {
             store.resetAllStats()
             FocusAccessibilityService.notifyConfigUpdated()
             refreshUi()
@@ -411,7 +409,11 @@ class MainActivity : Activity() {
     }
 
     private fun notifyLockedAttempt() {
-        toast(policyEngine.getSettingsLockStatus().reasonMessage ?: getString(R.string.lock_banner_title))
+        IosAlert.notice(
+            this,
+            getString(R.string.lock_banner_title),
+            policyEngine.getSettingsLockStatus().reasonMessage ?: getString(R.string.lock_banner_title)
+        ).show()
     }
 
     private fun toast(message: String) {

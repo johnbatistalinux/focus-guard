@@ -289,8 +289,23 @@ object Theme {
         setLineSpacing(lineSpacing(context, extraDp), 1f)
     }
 
-    fun attachSpringPress(view: View, scaleDown: Float = 0.97f) {
-        if (isReducedMotion(view.context)) return
+    /**
+     * iOS list-row feedback: swaps to a constant row-highlight color on press instead
+     * of scaling. Reserved for whole-row clickable rows; never attach it to a row that
+     * hosts its own interactive control (switch, slider).
+     */
+    fun attachHighlight(view: View) {
+        view.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> v.setBackgroundColor(Palette.ROW_HIGHLIGHT)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                    v.setBackgroundColor(Color.TRANSPARENT)
+            }
+            false
+        }
+    }
+
+    fun attachSpringPress(view: View, scaleDown: Float = 0.97f) {        if (isReducedMotion(view.context)) return
         view.setOnTouchListener { v, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {

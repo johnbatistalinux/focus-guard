@@ -2,21 +2,31 @@ package com.focusguard.app.ui.design
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
 import android.graphics.PorterDuff
+import android.graphics.drawable.ClipDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
+import com.focusguard.app.R
 
 fun Context.dp(value: Int): Int = Theme.dp(this, value)
 
@@ -133,12 +143,14 @@ fun sectionHeader(
     setPadding(context.dp(Space.XS), 0, context.dp(Space.XS), 0)
     val label = Theme.text(
         context,
-        title.toString().uppercase(),
-        TypeScale.OVERLINE_SP,
-        Palette.TEXT_MUTED,
-        Theme.WEIGHT_MEDIUM,
-        TypeScale.OVERLINE_TRACKING
+        title,
+        TypeScale.LABEL_SP,
+        Palette.TEXT_SECONDARY,
+        Theme.WEIGHT_SEMIBOLD,
+        TypeScale.LABEL_TRACKING,
+        maxLines = 1
     ).apply {
+        ellipsize = TextUtils.TruncateAt.END
         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
     }
     addView(label)
@@ -148,7 +160,8 @@ fun sectionHeader(
             actionText,
             TypeScale.LABEL_SP,
             Palette.ACCENT,
-            Theme.WEIGHT_MEDIUM
+            Theme.WEIGHT_SEMIBOLD,
+            TypeScale.LABEL_TRACKING
         ).apply {
             gravity = Gravity.CENTER
             val padH = context.dp(10)
@@ -256,7 +269,7 @@ fun themedCheckBox(context: Context, checked: Boolean): CheckBox = CheckBox(cont
     )
 }
 
-fun themedSeekBar(
+fun iosSlider(
     context: Context,
     range: IntRange,
     value: Int,
@@ -264,9 +277,38 @@ fun themedSeekBar(
 ): SeekBar = SeekBar(context).apply {
     max = range.last - range.first
     progress = (value - range.first).coerceIn(0, max)
-    progressTintList = ColorStateList.valueOf(Palette.ACCENT)
-    thumbTintList = ColorStateList.valueOf(Color.WHITE)
-    progressBackgroundTintList = ColorStateList.valueOf(Palette.ELEVATED)
+    splitTrack = false
+    minimumHeight = context.dp(44)
+    if (isInEditMode) return@apply
+
+    val trackHeight = context.dp(4).coerceAtLeast(2)
+    val trackRadius = trackHeight / 2f
+    val backgroundTrack = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = trackRadius
+        setColor(Palette.SUNKEN)
+    }
+    val progressTrack = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = trackRadius
+        setColor(Palette.ACCENT)
+    }
+    val layers = LayerDrawable(
+        arrayOf(
+            backgroundTrack,
+            ClipDrawable(progressTrack, Gravity.START, ClipDrawable.HORIZONTAL)
+        )
+    ).apply {
+        setLayerHeight(0, trackHeight)
+        setLayerHeight(1, trackHeight)
+        setLayerGravity(0, Gravity.CENTER_VERTICAL)
+        setLayerGravity(1, Gravity.CENTER_VERTICAL)
+    }
+    progressDrawable = layers
+    thumb = IosThumbDrawable(context)
+    val thumbInset = context.dp(14)
+    setPadding(thumbInset, 0, thumbInset, 0)
+    splitTrack = false
     setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
         override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
             if (fromUser) onChange(progress + range.first)
@@ -274,6 +316,298 @@ fun themedSeekBar(
         override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
         override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
     })
+}
+
+/** UISlider knob: 28dp white circle that grows slightly while pressed. */
+private class IosThumbDrawable(context: Context) : Drawable() {
+
+    private val density = context.resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private var pressed = false
+
+    private fun px(value: Float): Float = value * density
+
+    override fun draw(canvas: Canvas) {
+        val radius = px(if (pressed) 13f else 11f)
+        canvas.drawCircle(bounds.exactCenterX(), bounds.exactCenterY(), radius, paint)
+    }
+
+    override fun onStateChange(state: IntArray): Boolean {
+        val nowPressed = state.contains(android.R.attr.state_pressed)
+        if (nowPressed != pressed) {
+            pressed = nowPressed
+            invalidateSelf()
+        }
+        return true
+    }
+
+    override fun isStateful(): Boolean = true
+
+    override fun getIntrinsicWidth(): Int = px(28f).toInt()
+
+    override fun getIntrinsicHeight(): Int = px(28f).toInt()
+
+    override fun setAlpha(alpha: Int) {
+        paint.alpha = alpha
+    }
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {
+        paint.colorFilter = colorFilter
+    }
+
+    @Deprecated("Deprecated in Drawable")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+}
+
+/** Accessory rendered at the trailing edge of a [groupedRow]. */
+sealed class RowAccessory {
+    object None : RowAccessory()
+    object Chevron : RowAccessory()
+    data class Check(val checked: Boolean) : RowAccessory()
+    data class Switch(val checked: Boolean, val onChange: (Boolean) -> Unit) : RowAccessory()
+    data class Value(val text: CharSequence) : RowAccessory()
+}
+
+/**
+ * iOS inset-grouped container: one rounded surface with clipped children and
+ * hairline-separated [groupedRow]s inside it.
+ */
+fun groupedCard(context: Context, bottomMarginDp: Int = 0): LinearLayout = LinearLayout(context).apply {
+    orientation = LinearLayout.VERTICAL
+    background = Theme.cardBox(context)
+    clipToOutline = true
+    layoutParams = matchWrap(if (bottomMarginDp > 0) context.dp(bottomMarginDp) else 0)
+}
+
+/**
+ * iOS inset-grouped list row. Returns a vertical wrapper holding the row content and
+ * its leading-inset hairline separator; set [showDivider] to false on the last row.
+ */
+fun groupedRow(
+    context: Context,
+    title: CharSequence,
+    subtitle: CharSequence? = null,
+    iconRes: Int? = null,
+    accessory: RowAccessory = RowAccessory.None,
+    titleColor: Int = Palette.TEXT_PRIMARY,
+    showDivider: Boolean = true,
+    onClick: (() -> Unit)? = null
+): LinearLayout {
+    val padH = context.dp(Space.L)
+    val content = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = context.dp(44)
+        setPadding(padH, context.dp(Space.M), padH, context.dp(Space.M))
+        isClickable = onClick != null
+        isFocusable = onClick != null
+    }
+
+    if (iconRes != null) {
+        content.addView(ImageView(context).apply {
+            setImageResource(iconRes)
+            setColorFilter(Palette.TEXT_SECONDARY, PorterDuff.Mode.SRC_IN)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            layoutParams = LinearLayout.LayoutParams(context.dp(24), context.dp(24)).apply {
+                rightMargin = context.dp(Space.M)
+            }
+            contentDescription = null
+        })
+    }
+
+    val textColumn = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+    }
+    textColumn.addView(
+        Theme.text(
+            context,
+            title,
+            TypeScale.TITLE_M_SP,
+            titleColor,
+            Theme.WEIGHT_REGULAR,
+            TypeScale.TITLE_TRACKING,
+            maxLines = 2
+        ).apply { ellipsize = TextUtils.TruncateAt.END }
+    )
+    if (!subtitle.isNullOrBlank()) {
+        textColumn.addView(
+            Theme.text(
+                context,
+                subtitle,
+                TypeScale.LABEL_SP,
+                Palette.TEXT_SECONDARY,
+                letterSpacing = TypeScale.LABEL_TRACKING,
+                maxLines = 3
+            ).apply {
+                setPadding(0, context.dp(2), 0, 0)
+                ellipsize = TextUtils.TruncateAt.END
+            }
+        )
+    }
+    content.addView(textColumn)
+
+    when (accessory) {
+        RowAccessory.Chevron -> content.addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_chevron_right)
+            setColorFilter(Palette.TEXT_MUTED, PorterDuff.Mode.SRC_IN)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            layoutParams = LinearLayout.LayoutParams(context.dp(18), context.dp(18)).apply {
+                leftMargin = context.dp(Space.S)
+            }
+            contentDescription = null
+        })
+        is RowAccessory.Check -> content.addView(selectionCircle(context, accessory.checked).apply {
+            (layoutParams as LinearLayout.LayoutParams).leftMargin = context.dp(Space.M)
+        })
+        is RowAccessory.Switch -> content.addView(
+            themedSwitch(context, accessory.checked).apply {
+                setOnCheckedChangeListener { _, isChecked -> accessory.onChange(isChecked) }
+            }
+        )
+        is RowAccessory.Value -> content.addView(
+            Theme.text(
+                context,
+                accessory.text,
+                TypeScale.BODY_SP,
+                Palette.TEXT_SECONDARY,
+                maxLines = 1
+            ).apply {
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(context.dp(Space.M), 0, 0, 0)
+            }
+        )
+        RowAccessory.None -> Unit
+    }
+
+    if (onClick != null) {
+        content.setOnClickListener { view ->
+            view.hapticLight()
+            onClick()
+        }
+        if (accessory !is RowAccessory.Switch) Theme.attachHighlight(content)
+    }
+
+    return LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        layoutParams = matchWrap()
+        addView(
+            content,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+        if (showDivider) {
+            val dividerInsetDp = if (iconRes != null) Space.L + 24 + Space.M else Space.L
+            addView(View(context).apply {
+                setBackgroundColor(Palette.HAIRLINE)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    Theme.hairlinePx()
+                ).apply {
+                    leftMargin = context.dp(dividerInsetDp)
+                }
+            })
+        }
+    }
+}
+
+/** iOS multi-select indicator: empty ring when off, filled accent circle with a check when on. */
+fun selectionCircle(context: Context, selected: Boolean): View {
+    val size = context.dp(22)
+    return if (selected) {
+        ImageView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(size, size)
+            background = Theme.box(Palette.ACCENT, Radius.PILL)
+            setImageResource(R.drawable.ic_check)
+            setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            val inset = context.dp(3)
+            setPadding(inset, inset, inset, inset)
+        }
+    } else {
+        View(context).apply {
+            layoutParams = LinearLayout.LayoutParams(size, size)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.TRANSPARENT)
+                setStroke(Theme.hairlinePx().coerceAtLeast(1), Palette.TEXT_MUTED)
+            }
+        }
+    }
+}
+
+/** iOS single-select indicator: muted ring, accent ring plus accent dot when on. */
+fun radioCircle(context: Context, selected: Boolean): FrameLayout {
+    val size = context.dp(22)
+    return FrameLayout(context).apply {
+        layoutParams = LinearLayout.LayoutParams(size, size)
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.TRANSPARENT)
+            setStroke(Theme.hairlinePx().coerceAtLeast(1), if (selected) Palette.ACCENT else Palette.TEXT_MUTED)
+        }
+        if (selected) {
+            addView(View(context).apply {
+                val dot = context.dp(10)
+                layoutParams = FrameLayout.LayoutParams(dot, dot, Gravity.CENTER)
+                background = Theme.box(Palette.ACCENT, Radius.PILL)
+            })
+        }
+    }
+}
+
+/**
+ * iOS segmented control: sunken capsule track with an elevated selected pill.
+ */
+fun segmentedControl(
+    context: Context,
+    options: List<CharSequence>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit
+): LinearLayout {
+    val density = context.resources.displayMetrics.density
+    val track = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        setPadding(context.dp(2), context.dp(2), context.dp(2), context.dp(2))
+        background = Theme.box(Palette.SUNKEN, Radius.SEGMENT, density, Palette.CARD_BORDER, 1)
+        layoutParams = matchWrap()
+    }
+    options.forEachIndexed { index, option ->
+        val selected = index == selectedIndex
+        val segment = Theme.text(
+            context,
+            option,
+            TypeScale.LABEL_SP,
+            if (selected) Palette.TEXT_PRIMARY else Palette.TEXT_SECONDARY,
+            if (selected) Theme.WEIGHT_SEMIBOLD else Theme.WEIGHT_MEDIUM,
+            TypeScale.LABEL_TRACKING,
+            gravity = Gravity.CENTER,
+            maxLines = 1
+        ).apply {
+            ellipsize = TextUtils.TruncateAt.END
+            if (selected) {
+                background = Theme.box(
+                    Palette.ELEVATED,
+                    Radius.SEGMENT,
+                    density,
+                    Palette.CARD_BORDER,
+                    Theme.hairlinePx()
+                )
+            }
+            setPadding(context.dp(8), context.dp(7), context.dp(8), context.dp(7))
+            minimumHeight = context.dp(34)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setOnClickListener { view ->
+                if (index == selectedIndex) return@setOnClickListener
+                view.hapticLight()
+                onSelect(index)
+            }
+        }
+        track.addView(segment)
+    }
+    return track
 }
 
 fun inputField(

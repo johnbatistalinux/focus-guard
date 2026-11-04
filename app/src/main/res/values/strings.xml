@@ -11,6 +11,7 @@
     <!-- Common actions -->
     <string name="action_save">Salvar alterações</string>
     <string name="action_cancel">Cancelar</string>
+    <string name="action_ok">OK</string>
     <string name="action_skip">Pular por agora</string>
 
     <!-- Status -->
