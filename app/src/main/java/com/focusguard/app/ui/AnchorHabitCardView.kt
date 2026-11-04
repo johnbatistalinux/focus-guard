@@ -31,7 +31,7 @@ class AnchorHabitCardView(
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        background = Theme.box(Palette.SURFACE, Radius.CARD)
+        background = Theme.cardBox(context)
         val pad = context.dp(Space.L)
         setPadding(pad, pad, pad, pad)
         layoutParams = matchWrap()
@@ -41,7 +41,7 @@ class AnchorHabitCardView(
             layoutParams = LinearLayout.LayoutParams(size, size).apply {
                 marginEnd = context.dp(Space.M)
             }
-            background = Theme.box(Palette.SAGE_SUBTLE, Radius.PILL)
+            background = Theme.box(Palette.SAGE_SUBTLE, Radius.SMALL, context.resources.displayMetrics.density)
         }
         iconBadge.addView(
             ImageView(context).apply {

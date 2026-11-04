@@ -86,15 +86,16 @@ class BarrierView(
         title = Theme.text(
             context,
             "",
-            TypeScale.TITLE_L_SP,
+            TypeScale.TITLE_L_SP + 2f,
             Palette.TEXT_PRIMARY,
-            Theme.MEDIUM,
+            Theme.BOLD,
+            letterSpacing = -0.015f,
             gravity = Gravity.CENTER,
             maxLines = 2
         )
 
         ringContainer = FrameLayout(context).apply {
-            val size = context.dp(148)
+            val size = context.dp(156)
             layoutParams = LinearLayout.LayoutParams(size, size).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
                 setMargins(0, context.dp(Space.XL), 0, context.dp(Space.XL))
@@ -108,7 +109,7 @@ class BarrierView(
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Palette.ACCENT_SUBTLE)
-                setStroke(context.dp(1), Palette.ACCENT_TRACK)
+                setStroke(context.dp(2), Palette.ACCENT_TRACK)
             }
         }
         counter = Theme.text(
@@ -116,7 +117,8 @@ class BarrierView(
             "",
             TypeScale.TIMER_SP,
             Palette.ACCENT,
-            Theme.LIGHT,
+            Theme.BOLD,
+            letterSpacing = -0.02f,
             gravity = Gravity.CENTER
         ).apply {
             fontFeatureSettings = "tnum"
@@ -143,15 +145,22 @@ class BarrierView(
         quotaContainer = LinearLayout(context).apply {
             orientation = VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
+            background = Theme.cardBox(context, Palette.SURFACE, Radius.CARD)
+            val padH = context.dp(Space.L)
+            val padV = context.dp(Space.M)
+            setPadding(padH, padV, padH, padV)
             layoutParams = matchWrap().apply { bottomMargin = context.dp(Space.XL) }
         }
         val track = LinearLayout(context).apply {
             orientation = HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(context.dp(200), context.dp(6)).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                context.dp(6)
+            ).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
                 bottomMargin = context.dp(Space.S)
             }
-            background = Theme.box(Palette.ELEVATED, Radius.PILL)
+            background = Theme.box(Palette.SUNKEN, Radius.PILL)
         }
         quotaFill = View(context).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.7f)
@@ -218,7 +227,8 @@ class BarrierView(
             "",
             TypeScale.TIMER_SP,
             Palette.TEXT_PRIMARY,
-            Theme.LIGHT,
+            Theme.BOLD,
+            letterSpacing = -0.02f,
             gravity = Gravity.CENTER,
             maxLines = 1
         ).apply {

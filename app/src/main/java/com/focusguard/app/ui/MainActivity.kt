@@ -140,11 +140,11 @@ class MainActivity : Activity() {
 
         navBar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Palette.SURFACE)
+            setBackgroundColor(Palette.TAB_BAR_BG)
         }
         val hairline = View(this).apply {
             setBackgroundColor(Palette.HAIRLINE)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
         }
         navBar.addView(hairline)
         val navRow = LinearLayout(this).apply {
@@ -174,8 +174,9 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             isClickable = true
             isFocusable = true
-            minimumHeight = dp(56)
+            minimumHeight = dp(52)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            Theme.attachSpringPress(this, scaleDown = 0.94f)
             setOnClickListener { view ->
                 view.hapticLight()
                 selectTab(tabIndex)
@@ -184,12 +185,12 @@ class MainActivity : Activity() {
         val icon = ImageView(this).apply {
             setImageResource(iconRes)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
-            layoutParams = LinearLayout.LayoutParams(dp(22), dp(22))
+            layoutParams = LinearLayout.LayoutParams(dp(24), dp(24))
         }
         val label = Theme.text(
             this,
             getString(labelRes),
-            TypeScale.CAPTION_SP,
+            10.5f,
             Palette.TEXT_MUTED,
             Theme.MEDIUM,
             gravity = Gravity.CENTER

@@ -171,7 +171,12 @@ class OverlayController(
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 flagsFor(keepScreenOn),
                 PixelFormat.TRANSLUCENT
-            ).apply { gravity = Gravity.CENTER }
+            ).apply {
+                gravity = Gravity.CENTER
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !Theme.isReducedMotion(context)) {
+                    runCatching { blurBehindRadius = context.dp(28) }
+                }
+            }
 
             val attached = runCatching {
                 windowManager.addView(view, params)
@@ -187,11 +192,15 @@ class OverlayController(
         bind(view)
     }
 
-    private fun flagsFor(keepScreenOn: Boolean): Int = if (keepScreenOn) {
-        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-    } else {
-        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+    private fun flagsFor(keepScreenOn: Boolean): Int {
+        var flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        if (keepScreenOn) {
+            flags = flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !Theme.isReducedMotion(context)) {
+            flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+        }
+        return flags
     }
 
     private fun updateKeepScreenOn(shouldKeepScreenOn: Boolean) {

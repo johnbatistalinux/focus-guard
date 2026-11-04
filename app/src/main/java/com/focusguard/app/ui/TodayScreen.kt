@@ -63,14 +63,11 @@ class TodayScreen(
         Theme.applyInsets(content, applyTop = true, applyBottom = false)
 
         content.addView(
-            Theme.text(
+            Theme.largeTitle(
                 context,
-                context.getString(R.string.today_title),
-                TypeScale.DISPLAY_SP,
-                Palette.TEXT_PRIMARY,
-                Theme.LIGHT
+                context.getString(R.string.today_title)
             ).apply {
-                setPadding(0, context.dp(Space.S), 0, context.dp(Space.XS))
+                setPadding(0, context.dp(Space.S), 0, context.dp(Space.M))
             }
         )
 
@@ -92,7 +89,7 @@ class TodayScreen(
             Theme.MEDIUM
         ).apply {
             visibility = View.GONE
-            background = Theme.box(Palette.DANGER_SUBTLE, Radius.SMALL)
+            background = Theme.cardBox(context, Palette.DANGER_SUBTLE, Radius.SMALL, Palette.DANGER)
             val pad = context.dp(Space.M)
             setPadding(pad, pad, pad, pad)
             layoutParams = matchWrap().apply { bottomMargin = context.dp(Space.M) }
@@ -106,7 +103,7 @@ class TodayScreen(
 
         sessionCard = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = Theme.box(Palette.ACCENT_SUBTLE, Radius.CARD)
+            background = Theme.cardBox(context, Palette.ACCENT_SUBTLE, Radius.CARD, Palette.ACCENT_TRACK)
             val pad = context.dp(Space.L)
             setPadding(pad, pad, pad, pad)
             visibility = View.GONE
@@ -201,11 +198,12 @@ class TodayScreen(
         for (groupState in state.groups) {
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                background = Theme.ripple(Palette.SURFACE, Radius.CARD)
-                val pad = context.dp(Space.M)
+                background = Theme.cardRipple(context, Palette.SURFACE, Radius.CARD)
+                val pad = context.dp(Space.L)
                 setPadding(pad, pad, pad, pad)
                 isClickable = true
                 isFocusable = true
+                Theme.attachSpringPress(this, scaleDown = 0.98f)
                 setOnClickListener { view ->
                     view.hapticLight()
                     onViewGroups()

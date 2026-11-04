@@ -12,53 +12,61 @@ import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
+import android.view.animation.DecelerateInterpolator
 import android.widget.TextView
 
 /**
- * Warm Dusk design tokens: a calm, warm dark palette with a single amber accent,
- * a restrained type scale, an 8pt spacing grid, and native-only primitives.
+ * Apple Design Language (iOS Pure Dark Mode) design tokens: true OLED black canvas,
+ * elevated graphite inset-grouped surfaces, subtle 1px specular borders,
+ * iOS semantic system colors, bold Large Title scale, and native-only primitives.
  */
 object Palette {
-    const val CANVAS: Int = 0xFF12100E.toInt()
-    const val SURFACE: Int = 0xFF1C1815.toInt()
-    const val ELEVATED: Int = 0xFF27211C.toInt()
-    const val SUNKEN: Int = 0xFF171310.toInt()
-    const val HAIRLINE: Int = 0xFF3A322B.toInt()
-    const val OVERLAY_BG: Int = 0xF712100E.toInt()
+    const val CANVAS: Int = 0xFF000000.toInt()
+    const val SURFACE: Int = 0xFF1C1C1E.toInt()
+    const val ELEVATED: Int = 0xFF2C2C2E.toInt()
+    const val SUNKEN: Int = 0xFF121214.toInt()
+    const val HAIRLINE: Int = 0xFF38383A.toInt()
+    const val CARD_BORDER: Int = 0x16FFFFFF
+    const val PILL_BG: Int = 0xFF0B0B0D.toInt()
+    const val PILL_BORDER: Int = 0x28FFFFFF
+    const val TAB_BAR_BG: Int = 0xF2161618.toInt()
+    const val OVERLAY_BG: Int = 0xEB000000.toInt()
 
-    const val TEXT_PRIMARY: Int = 0xFFF5EEE6.toInt()
-    const val TEXT_SECONDARY: Int = 0xFFC9BDB1.toInt()
-    const val TEXT_MUTED: Int = 0xFF9C8F83.toInt()
+    const val TEXT_PRIMARY: Int = 0xFFFFFFFF.toInt()
+    const val TEXT_SECONDARY: Int = 0xFF98989F.toInt()
+    const val TEXT_MUTED: Int = 0xFF636366.toInt()
 
-    const val ACCENT: Int = 0xFFE9B872.toInt()
-    const val ACCENT_ON: Int = 0xFF2A1C0C.toInt()
-    const val ACCENT_SUBTLE: Int = 0x1FE9B872.toInt()
-    const val ACCENT_TRACK: Int = 0x55E9B872.toInt()
+    const val ACCENT: Int = 0xFF0A84FF.toInt()
+    const val ACCENT_ON: Int = 0xFFFFFFFF.toInt()
+    const val ACCENT_SUBTLE: Int = 0x240A84FF
+    const val ACCENT_TRACK: Int = 0x550A84FF
 
-    const val SAGE: Int = 0xFF9CC5A1.toInt()
-    const val SAGE_SUBTLE: Int = 0x1F9CC5A1.toInt()
+    const val SAGE: Int = 0xFF30D158.toInt()
+    const val SAGE_SUBTLE: Int = 0x2430D158
 
-    const val WARN: Int = 0xFFE08A4C.toInt()
-    const val WARN_SUBTLE: Int = 0x1FE08A4C.toInt()
+    const val WARN: Int = 0xFFFF9F0A.toInt()
+    const val WARN_SUBTLE: Int = 0x24FF9F0A
 
-    const val DANGER: Int = 0xFFD9635A.toInt()
-    const val DANGER_SUBTLE: Int = 0x1FD9635A.toInt()
+    const val DANGER: Int = 0xFFFF453A.toInt()
+    const val DANGER_SUBTLE: Int = 0x24FF453A
 
-    const val RIPPLE: Int = 0x22FFFFFF.toInt()
+    const val RIPPLE: Int = 0x1FFFFFFF
 }
 
 object TypeScale {
     const val DISPLAY_SP = 34f
-    const val TIMER_SP = 40f
+    const val TIMER_SP = 42f
     const val TITLE_L_SP = 22f
     const val TITLE_M_SP = 17f
-    const val BODY_SP = 14f
-    const val LABEL_SP = 12f
-    const val CAPTION_SP = 11f
+    const val BODY_SP = 15f
+    const val LABEL_SP = 13f
+    const val CAPTION_SP = 12f
     const val OVERLINE_SP = 11f
-    const val OVERLINE_TRACKING = 0.12f
+    const val OVERLINE_TRACKING = 0.06f
+    const val LARGE_TITLE_TRACKING = -0.02f
     const val BODY_LINE_SP = 20f
 }
 
@@ -75,9 +83,9 @@ object Space {
 }
 
 object Radius {
-    const val SMALL = 10
-    const val CARD = 14
-    const val SHEET = 20
+    const val SMALL = 12
+    const val CARD = 18
+    const val SHEET = 28
     const val PILL = 999
 }
 
@@ -91,7 +99,9 @@ object Theme {
 
     val SANS: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
     val MEDIUM: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    val BOLD: Typeface = Typeface.create("sans-serif", Typeface.BOLD)
     val LIGHT: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+    private val SPRING_INTERPOLATOR = DecelerateInterpolator(1.6f)
 
     fun dp(context: Context, value: Int): Int = TypedValue.applyDimension(
         TypedValue.COMPLEX_UNIT_DIP,
@@ -112,6 +122,34 @@ object Theme {
         if (strokeColor != null && strokeWidthDp > 0) {
             setStroke((strokeWidthDp * density + 0.5f).toInt(), strokeColor)
         }
+    }
+
+    /**
+     * iOS Dark Mode inset-grouped card surface with a razor-sharp 1px specular border.
+     */
+    fun cardBox(
+        context: Context,
+        fillColor: Int = Palette.SURFACE,
+        cornerDp: Int = Radius.CARD,
+        strokeColor: Int = Palette.CARD_BORDER
+    ): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = dp(context, cornerDp).toFloat()
+        setColor(fillColor)
+        setStroke(1, strokeColor)
+    }
+
+    fun cardRipple(
+        context: Context,
+        fillColor: Int = Palette.SURFACE,
+        cornerDp: Int = Radius.CARD,
+        strokeColor: Int = Palette.CARD_BORDER,
+        rippleColor: Int = Palette.RIPPLE
+    ): Drawable {
+        val density = context.resources.displayMetrics.density
+        val content = cardBox(context, fillColor, cornerDp, strokeColor)
+        val mask = box(Color.WHITE, cornerDp, density)
+        return RippleDrawable(ColorStateList.valueOf(rippleColor), content, mask)
     }
 
     fun ripple(
@@ -145,6 +183,46 @@ object Theme {
         this.gravity = gravity
         this.maxLines = maxLines
         includeFontPadding = false
+    }
+
+    /**
+     * iOS Navigation Bar Large Title (34sp Bold, tight negative tracking).
+     */
+    fun largeTitle(
+        context: Context,
+        value: CharSequence
+    ): TextView = text(
+        context,
+        value,
+        TypeScale.DISPLAY_SP,
+        Palette.TEXT_PRIMARY,
+        BOLD,
+        letterSpacing = TypeScale.LARGE_TITLE_TRACKING
+    )
+
+    fun attachSpringPress(view: View, scaleDown: Float = 0.97f) {
+        if (isReducedMotion(view.context)) return
+        view.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    v.animate()
+                        .scaleX(scaleDown)
+                        .scaleY(scaleDown)
+                        .setDuration(110L)
+                        .setInterpolator(SPRING_INTERPOLATOR)
+                        .start()
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.animate()
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .setDuration(160L)
+                        .setInterpolator(SPRING_INTERPOLATOR)
+                        .start()
+                }
+            }
+            false
+        }
     }
 
     fun applyInsets(

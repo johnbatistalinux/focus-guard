@@ -65,7 +65,7 @@ class GroupCardView(
 
     init {
         orientation = VERTICAL
-        background = Theme.box(Palette.SURFACE, Radius.CARD)
+        background = Theme.cardBox(context)
         val pad = context.dp(Space.L)
         setPadding(pad, pad, pad, context.dp(Space.S))
         layoutParams = matchWrap().apply { bottomMargin = context.dp(Space.M) }
@@ -79,7 +79,7 @@ class GroupCardView(
             layoutParams = LinearLayout.LayoutParams(size, size).apply {
                 marginEnd = context.dp(Space.M)
             }
-            background = Theme.box(Palette.ACCENT_SUBTLE, Radius.PILL)
+            background = Theme.box(Palette.ACCENT_SUBTLE, Radius.SMALL, context.resources.displayMetrics.density)
         }
         iconImage = ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_INSIDE
@@ -140,7 +140,7 @@ class GroupCardView(
             setBackgroundColor(Palette.HAIRLINE)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                context.dp(1)
+                1
             ).apply { topMargin = context.dp(Space.M) }
         }
         addView(dividerView)

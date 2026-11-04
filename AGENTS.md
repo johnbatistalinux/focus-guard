@@ -22,9 +22,9 @@
 - **NEVER create XML layout files:** Do not create or inflate layout files in `app/src/main/res/layout/`. All views, screens, cards, and bottom sheets are constructed programmatically in Kotlin using `android.view.*` and `android.widget.*`.
 - **Zero Heavy UI Frameworks:** Activities inherit directly from `android.app.Activity` (`Theme.DeviceDefault.NoActionBar`). Do not introduce `androidx.appcompat`, `com.google.android.material`, `ConstraintLayout`, or navigation libraries.
 
-### Design System: "Warm Dusk" (`com.focusguard.app.ui.design`)
+### Design System: "Apple Design Language — iOS Pure Dark Mode" (`com.focusguard.app.ui.design`)
 - **Single Source of Truth:** All colors, typography, spacing, corner radii, motion durations, and UI widgets **MUST** derive from `com.focusguard.app.ui.design`:
-  - `Theme.kt`: `Palette` (`CANVAS`, `SURFACE`, `ELEVATED`, `SUNKEN`, `HAIRLINE`, `ACCENT`, `SAGE`, `WARN`, `DANGER`), `TypeScale`, `Space` (8pt grid), `Radius`, `Motion`, `Theme.dp()`, `Theme.applyInsets()`, haptics (`hapticLight()`, `hapticConfirm()`), and `Theme.formatClock()`.
+  - `Theme.kt`: `Palette` (`CANVAS` `#000000` OLED, `SURFACE` `#1C1C1E`, `ELEVATED` `#2C2C2E`, `SUNKEN` `#121214`, `HAIRLINE` `#38383A`, `ACCENT` `#0A84FF`, `SAGE` `#30D158`, `WARN` `#FF9F0A`, `DANGER` `#FF453A`), `TypeScale`, `Space` (8pt grid), `Radius`, `Motion`, `Theme.dp()`, `Theme.cardBox()`, `Theme.largeTitle()`, `Theme.applyInsets()`, haptics (`hapticLight()`, `hapticConfirm()`), and ` formatClock()`.
   - `UiKit.kt`: Reusable primitives including `button()` (`ButtonStyle`), `cardContainer()`, `sectionHeader()`, `statusChip()`, `monogram()`, `themedSwitch()`, `themedCheckBox()`, `themedSeekBar()`, `inputField()`, `emptyState()`, and `QuotaBarView`.
 - **Strings & Localization:** User-facing Portuguese copy belongs in `app/src/main/res/values/strings.xml`. Vector icons live in `app/src/main/res/drawable/ic_*.xml` and map via `GroupIcon` / `GroupIconResources.kt` (never use raw emojis for group identity).
 

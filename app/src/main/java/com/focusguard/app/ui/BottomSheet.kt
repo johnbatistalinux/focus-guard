@@ -50,13 +50,18 @@ open class BottomSheet(context: Context) : Dialog(context, R.style.Theme_FocusGu
             addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
             @Suppress("DEPRECATION")
             navigationBarColor = android.graphics.Color.TRANSPARENT
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && !Theme.isReducedMotion(context)) {
+                runCatching {
+                    addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    attributes = attributes.apply { blurBehindRadius = context.dp(24) }
+                }
+            }
         }
     }
 
     private fun buildSheetLayout() {
-        val density = context.resources.displayMetrics.density
         val screenHeight = context.resources.displayMetrics.heightPixels
-        val maxBodyHeight = (screenHeight * 0.66f).toInt()
+        val maxBodyHeight = (screenHeight * 0.72f).toInt()
 
         val cornerRadius = context.dp(Radius.SHEET).toFloat()
         val topRoundedSurface = GradientDrawable().apply {
@@ -67,6 +72,7 @@ open class BottomSheet(context: Context) : Dialog(context, R.style.Theme_FocusGu
                 0f, 0f, 0f, 0f
             )
             setColor(Palette.SURFACE)
+            setStroke(1, Palette.CARD_BORDER)
         }
 
         rootContainer = LinearLayout(context).apply {
@@ -79,12 +85,12 @@ open class BottomSheet(context: Context) : Dialog(context, R.style.Theme_FocusGu
         }
 
         val dragHandle = View(context).apply {
-            layoutParams = LinearLayout.LayoutParams(context.dp(40), context.dp(4)).apply {
+            layoutParams = LinearLayout.LayoutParams(context.dp(36), context.dp(5)).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
-                topMargin = context.dp(Space.M)
+                topMargin = context.dp(Space.S)
                 bottomMargin = context.dp(Space.S)
             }
-            background = Theme.box(Palette.ELEVATED, Radius.PILL)
+            background = Theme.box(0xFF48484A.toInt(), Radius.PILL)
         }
         rootContainer.addView(dragHandle)
 
@@ -98,7 +104,8 @@ open class BottomSheet(context: Context) : Dialog(context, R.style.Theme_FocusGu
             "",
             TypeScale.TITLE_L_SP,
             Palette.TEXT_PRIMARY,
-            Theme.MEDIUM
+            Theme.BOLD,
+            letterSpacing = -0.015f
         ).apply { visibility = View.GONE }
 
         subtitleTextView = Theme.text(
@@ -139,7 +146,7 @@ open class BottomSheet(context: Context) : Dialog(context, R.style.Theme_FocusGu
 
         footerDivider = View(context).apply {
             setBackgroundColor(Palette.HAIRLINE)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, context.dp(1))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
             visibility = View.GONE
         }
         rootContainer.addView(footerDivider)

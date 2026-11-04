@@ -42,7 +42,7 @@ class ServiceStatusCard(
 
     init {
         orientation = VERTICAL
-        background = Theme.box(Palette.SURFACE, Radius.CARD)
+        background = Theme.cardBox(context)
         val pad = context.dp(Space.L)
         setPadding(pad, pad, pad, pad)
         layoutParams = matchWrap()
@@ -55,7 +55,7 @@ class ServiceStatusCard(
         iconBadge = FrameLayout(context).apply {
             val size = context.dp(40)
             layoutParams = LinearLayout.LayoutParams(size, size).apply { marginEnd = context.dp(Space.M) }
-            background = Theme.box(Palette.WARN_SUBTLE, Radius.PILL)
+            background = Theme.box(Palette.WARN_SUBTLE, Radius.SMALL, context.resources.displayMetrics.density)
         }
         iconView = ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_INSIDE
@@ -113,8 +113,8 @@ class ServiceStatusCard(
     fun bind(serviceActive: Boolean) {
         val accent = if (serviceActive) Palette.SAGE else Palette.WARN
         val subtle = if (serviceActive) Palette.SAGE_SUBTLE else Palette.WARN_SUBTLE
-        background = Theme.box(Palette.SURFACE, Radius.CARD)
-        iconBadge.background = Theme.box(subtle, Radius.PILL)
+        background = Theme.cardBox(context)
+        iconBadge.background = Theme.box(subtle, Radius.SMALL, context.resources.displayMetrics.density)
         iconView.setImageResource(if (serviceActive) R.drawable.ic_shield else R.drawable.ic_lock)
         iconView.setColorFilter(accent, PorterDuff.Mode.SRC_IN)
         titleView.text = context.getString(

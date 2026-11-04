@@ -44,13 +44,12 @@ class GroupsScreen(
         Theme.applyInsets(content, applyTop = true, applyBottom = false)
 
         content.addView(
-            Theme.text(
+            Theme.largeTitle(
                 context,
-                context.getString(R.string.groups_title),
-                TypeScale.DISPLAY_SP,
-                Palette.TEXT_PRIMARY,
-                Theme.LIGHT
-            )
+                context.getString(R.string.groups_title)
+            ).apply {
+                setPadding(0, context.dp(Space.S), 0, 0)
+            }
         )
         content.addView(
             Theme.text(

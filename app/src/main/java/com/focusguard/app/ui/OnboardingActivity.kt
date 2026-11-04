@@ -264,14 +264,17 @@ class OnboardingActivity : Activity() {
             val selected = preset == selectedPreset
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = Theme.ripple(
+                background = Theme.cardRipple(
+                    this@OnboardingActivity,
                     if (selected) Palette.ACCENT_SUBTLE else Palette.SURFACE,
-                    Radius.CARD
+                    Radius.CARD,
+                    if (selected) Palette.ACCENT else Palette.CARD_BORDER
                 )
                 val pad = dp(Space.L)
                 setPadding(pad, pad, pad, pad)
                 isClickable = true
                 isFocusable = true
+                Theme.attachSpringPress(this, scaleDown = 0.98f)
                 layoutParams = matchWrap().apply { bottomMargin = dp(Space.S) }
                 setOnClickListener { view ->
                     view.hapticLight()
@@ -364,7 +367,7 @@ class OnboardingActivity : Activity() {
 
     private fun addTitle(text: String) {
         content.addView(
-            Theme.text(this, text, TypeScale.TITLE_L_SP, Palette.TEXT_PRIMARY, Theme.MEDIUM).apply {
+            Theme.largeTitle(this, text).apply {
                 setLineSpacing(dp(4).toFloat(), 1f)
             }
         )

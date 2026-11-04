@@ -33,7 +33,7 @@ class ReclaimedCardView(context: Context) : LinearLayout(context) {
 
     init {
         orientation = VERTICAL
-        background = Theme.box(Palette.SURFACE, Radius.CARD)
+        background = Theme.cardBox(context)
         val pad = context.dp(Space.XL)
         setPadding(pad, pad, pad, pad)
         layoutParams = matchWrap()
@@ -66,9 +66,10 @@ class ReclaimedCardView(context: Context) : LinearLayout(context) {
         reclaimedValue = Theme.text(
             context,
             "0",
-            TypeScale.DISPLAY_SP,
+            38f,
             Palette.SAGE,
-            Theme.LIGHT
+            Theme.BOLD,
+            letterSpacing = -0.02f
         ).apply {
             fontFeatureSettings = "tnum"
         }

@@ -288,24 +288,25 @@ enum class BlockReason {
 
 ---
 
-## 7. UI Design System — "Warm Dusk" (v2.0)
+## 7. UI Design System — "Apple Design Language (iOS Pure Dark Mode)" (v3.0)
 
 ### 7.1 Tokens (`ui/design/Theme.kt`)
 
 | Token | Value | Role |
 | :--- | :--- | :--- |
-| `Palette.CANVAS` | `#12100E` | Window background |
-| `Palette.SURFACE` | `#1C1815` | Cards and sheets |
-| `Palette.ELEVATED` | `#27211C` | Inputs, chips, secondary buttons |
-| `Palette.SUNKEN` | `#171310` | Progress tracks |
-| `Palette.HAIRLINE` | `#3A322B` | 1dp dividers |
-| `Palette.ACCENT` | `#E9B872` | Primary action, selection, focus |
-| `Palette.SAGE` | `#9CC5A1` | Success, within quota |
-| `Palette.WARN` | `#E08A4C` | Quota warning |
-| `Palette.DANGER` | `#D9635A` | Cooldown, destructive actions |
-| `TypeScale` | `11 → 40sp` | Overline, caption, label, body, title, display, timer |
+| `Palette.CANVAS` | `#000000` | Pure OLED Black window background (`systemBackground`) |
+| `Palette.SURFACE` | `#1C1C1E` | Inset grouped cards and sheets (`secondarySystemGroupedBackground`) |
+| `Palette.ELEVATED` | `#2C2C2E` | Inputs, chips, secondary controls (`tertiarySystemGroupedBackground`) |
+| `Palette.SUNKEN` | `#121214` | Recessed progress tracks and wells |
+| `Palette.HAIRLINE` | `#38383A` | Crisp 1px/0.5dp separators (`separator`) |
+| `Palette.CARD_BORDER` | `#16FFFFFF` | 1px specular border on dark surfaces |
+| `Palette.ACCENT` | `#0A84FF` | iOS System Blue primary action, selection, focus |
+| `Palette.SAGE` | `#30D158` | iOS System Green active switches, reclaimed time, within quota |
+| `Palette.WARN` | `#FF9F0A` | iOS System Orange quota warning |
+| `Palette.DANGER` | `#FF453A` | iOS System Red cooldown, hard block, destructive actions |
+| `TypeScale` | `11 → 42sp` | Overline, caption, label, body, title, bold Large Title, tabular timer |
 | `Space` | `4 → 48dp` | 8pt spacing grid (with 4dp micro-steps) |
-| `Radius` | `10 / 14 / 20 / pill` | Buttons, cards, sheets, chips |
+| `Radius` | `12 / 18 / 28 / pill` | Controls/squircles, inset cards, sheets, capsules |
 
 `Theme` also exposes `dp()`, `applyInsets()` (edge-to-edge with a single listener per host view), `isReducedMotion()` (reads `ANIMATOR_DURATION_SCALE`), the `View.hapticLight()` / `View.hapticConfirm()` extensions, and the shared `formatClock()` (`mm:ss`) used by the barrier, the floating pill and the dashboard.
 

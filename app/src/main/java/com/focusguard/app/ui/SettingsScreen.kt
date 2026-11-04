@@ -54,12 +54,9 @@ class SettingsScreen(
         Theme.applyInsets(content, applyTop = true, applyBottom = false)
 
         content.addView(
-            Theme.text(
+            Theme.largeTitle(
                 context,
-                context.getString(R.string.settings_title),
-                TypeScale.DISPLAY_SP,
-                Palette.TEXT_PRIMARY,
-                Theme.LIGHT
+                context.getString(R.string.settings_title)
             ).apply {
                 setPadding(0, context.dp(Space.S), 0, context.dp(Space.M))
             }
@@ -125,7 +122,7 @@ class SettingsScreen(
         content.addView(sectionHeader(context, context.getString(R.string.settings_about_title)))
         val aboutCard = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = Theme.box(Palette.SURFACE, Radius.CARD)
+            background = Theme.cardBox(context)
             val pad = context.dp(Space.L)
             setPadding(pad, pad, pad, pad)
             layoutParams = matchWrap()
@@ -198,11 +195,12 @@ class SettingsScreen(
         onClick: () -> Unit
     ): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        background = Theme.ripple(Palette.SURFACE, Radius.CARD)
+        background = Theme.cardRipple(context, Palette.SURFACE, Radius.CARD)
         val pad = context.dp(Space.L)
         setPadding(pad, pad, pad, pad)
         isClickable = true
         isFocusable = true
+        Theme.attachSpringPress(this, scaleDown = 0.98f)
         layoutParams = matchWrap().apply { bottomMargin = context.dp(Space.S) }
         addView(
             Theme.text(
