@@ -10,6 +10,7 @@ import android.widget.TextView
 import com.focusguard.app.R
 import com.focusguard.app.domain.FocusRewardSummary
 import com.focusguard.app.ui.design.Palette
+import com.focusguard.app.ui.design.applyLineSpacing
 import com.focusguard.app.ui.design.Radius
 import com.focusguard.app.ui.design.Space
 import com.focusguard.app.ui.design.Theme
@@ -103,7 +104,7 @@ class ReclaimedCardView(context: Context) : LinearLayout(context) {
             TypeScale.CAPTION_SP,
             Palette.TEXT_MUTED
         ).apply {
-            setLineSpacing(context.dp(3).toFloat(), 1f)
+            applyLineSpacing(3)
             setPadding(0, context.dp(Space.XS), 0, context.dp(Space.L))
         }
         addView(equivalenceView)

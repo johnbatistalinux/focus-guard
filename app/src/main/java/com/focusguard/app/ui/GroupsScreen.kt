@@ -7,6 +7,7 @@ import com.focusguard.app.R
 import com.focusguard.app.domain.FocusGroup
 import com.focusguard.app.ui.design.ButtonStyle
 import com.focusguard.app.ui.design.Palette
+import com.focusguard.app.ui.design.applyLineSpacing
 import com.focusguard.app.ui.design.Space
 import com.focusguard.app.ui.design.Theme
 import com.focusguard.app.ui.design.TypeScale
@@ -59,7 +60,7 @@ class GroupsScreen(
                 Palette.TEXT_SECONDARY
             ).apply {
                 setPadding(0, context.dp(Space.XS), 0, context.dp(Space.XL))
-                setLineSpacing(context.dp(3).toFloat(), 1f)
+                applyLineSpacing(3)
             }
         )
 
@@ -110,7 +111,7 @@ class GroupsScreen(
                     Palette.TEXT_MUTED
                 ).apply {
                     setPadding(0, context.dp(Space.M), 0, context.dp(Space.M))
-                    setLineSpacing(context.dp(3).toFloat(), 1f)
+                    applyLineSpacing(3)
                 }
             )
         }

@@ -11,6 +11,7 @@ import android.widget.TextView
 import com.focusguard.app.R
 import com.focusguard.app.ui.design.ButtonStyle
 import com.focusguard.app.ui.design.Palette
+import com.focusguard.app.ui.design.applyLineSpacing
 import com.focusguard.app.ui.design.Radius
 import com.focusguard.app.ui.design.Space
 import com.focusguard.app.ui.design.Theme
@@ -70,7 +71,7 @@ class ServiceStatusCard(
         }
         titleView = Theme.text(context, "", TypeScale.TITLE_M_SP, Palette.TEXT_PRIMARY, Theme.MEDIUM)
         bodyView = Theme.text(context, "", TypeScale.CAPTION_SP, Palette.TEXT_SECONDARY).apply {
-            setLineSpacing(context.dp(3).toFloat(), 1f)
+            applyLineSpacing(3)
             setPadding(0, context.dp(Space.XS), 0, 0)
         }
         textCol.addView(titleView)
@@ -177,7 +178,7 @@ class ServiceStatusCard(
                         Palette.TEXT_SECONDARY
                     ).apply {
                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                        setLineSpacing(context.dp(2).toFloat(), 1f)
+                        applyLineSpacing(2)
                     }
                 )
                 stepsContainer.addView(row)

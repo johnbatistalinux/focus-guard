@@ -90,7 +90,7 @@ open class BottomSheet(context: Context) : Dialog(context, R.style.Theme_FocusGu
                 topMargin = context.dp(Space.S)
                 bottomMargin = context.dp(Space.S)
             }
-            background = Theme.box(0xFF48484A.toInt(), Radius.PILL)
+            background = Theme.box(Palette.GRABBER, Radius.PILL)
         }
         rootContainer.addView(dragHandle)
 

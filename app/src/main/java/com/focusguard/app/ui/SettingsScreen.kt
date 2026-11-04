@@ -7,6 +7,7 @@ import android.widget.TextView
 import com.focusguard.app.R
 import com.focusguard.app.data.SystemTimeProvider
 import com.focusguard.app.ui.design.Palette
+import com.focusguard.app.ui.design.applyLineSpacing
 import com.focusguard.app.ui.design.Radius
 import com.focusguard.app.ui.design.Space
 import com.focusguard.app.ui.design.Theme
@@ -134,7 +135,7 @@ class SettingsScreen(
                 TypeScale.BODY_SP,
                 Palette.TEXT_SECONDARY
             ).apply {
-                setLineSpacing(context.dp(3).toFloat(), 1f)
+                applyLineSpacing(3)
             }
         )
         aboutCard.addView(
@@ -145,7 +146,7 @@ class SettingsScreen(
                 Palette.TEXT_MUTED
             ).apply {
                 setPadding(0, context.dp(Space.S), 0, 0)
-                setLineSpacing(context.dp(3).toFloat(), 1f)
+                applyLineSpacing(3)
             }
         )
         aboutCard.addView(
@@ -219,7 +220,7 @@ class SettingsScreen(
                 Palette.TEXT_MUTED
             ).apply {
                 setPadding(0, context.dp(2), 0, 0)
-                setLineSpacing(context.dp(2).toFloat(), 1f)
+                applyLineSpacing(2)
             }
         )
         setOnClickListener { view ->

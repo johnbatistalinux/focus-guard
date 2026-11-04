@@ -22,6 +22,7 @@ import com.focusguard.app.domain.SocialAppCatalog
 import com.focusguard.app.service.FocusAccessibilityService
 import com.focusguard.app.ui.design.ButtonStyle
 import com.focusguard.app.ui.design.Palette
+import com.focusguard.app.ui.design.applyLineSpacing
 import com.focusguard.app.ui.design.Radius
 import com.focusguard.app.ui.design.Space
 import com.focusguard.app.ui.design.Theme
@@ -368,7 +369,7 @@ class OnboardingActivity : Activity() {
     private fun addTitle(text: String) {
         content.addView(
             Theme.largeTitle(this, text).apply {
-                setLineSpacing(dp(4).toFloat(), 1f)
+                applyLineSpacing(4)
             }
         )
     }
@@ -377,7 +378,7 @@ class OnboardingActivity : Activity() {
         content.addView(
             Theme.text(this, text, TypeScale.BODY_SP, Palette.TEXT_SECONDARY).apply {
                 setPadding(0, dp(Space.S), 0, 0)
-                setLineSpacing(dp(4).toFloat(), 1f)
+                applyLineSpacing(4)
             }
         )
     }

@@ -20,6 +20,11 @@ import android.widget.TextView
 
 fun Context.dp(value: Int): Int = Theme.dp(this, value)
 
+/** Applies the design-system leading to a TextView (replaces inline setLineSpacing calls). */
+fun TextView.applyLineSpacing(extraDp: Int = 4) {
+    setLineSpacing(Theme.lineSpacing(context, extraDp), 1f)
+}
+
 fun parseColor(hex: String, fallback: Int = Palette.ACCENT): Int =
     runCatching { Color.parseColor(hex) }.getOrDefault(fallback)
 
@@ -90,7 +95,7 @@ fun button(
         }
     }
     val density = context.resources.displayMetrics.density
-    val corner = if (style == ButtonStyle.PRIMARY) 14 else Radius.SMALL
+    val corner = if (style == ButtonStyle.PRIMARY) Radius.BUTTON else Radius.SMALL
     return Button(context).apply {
         text = label
         isAllCaps = false
@@ -318,7 +323,7 @@ fun emptyState(
     addView(iconBg)
     addView(Theme.text(context, title, TypeScale.TITLE_M_SP, Palette.TEXT_PRIMARY, Theme.MEDIUM, gravity = Gravity.CENTER))
     addView(Theme.text(context, body, TypeScale.BODY_SP, Palette.TEXT_SECONDARY, gravity = Gravity.CENTER).apply {
-        setLineSpacing(context.dp(4).toFloat(), 1f)
+        applyLineSpacing(4)
         setPadding(0, context.dp(Space.XS), 0, context.dp(Space.L))
     })
     if (actionText != null && onAction != null) {

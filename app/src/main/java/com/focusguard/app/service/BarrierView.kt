@@ -18,6 +18,7 @@ import com.focusguard.app.domain.BlockReason
 import com.focusguard.app.domain.InterventionAction
 import com.focusguard.app.ui.design.ButtonStyle
 import com.focusguard.app.ui.design.Palette
+import com.focusguard.app.ui.design.applyLineSpacing
 import com.focusguard.app.ui.design.Radius
 import com.focusguard.app.ui.design.Space
 import com.focusguard.app.ui.design.Theme
@@ -138,7 +139,7 @@ class BarrierView(
             Palette.TEXT_SECONDARY,
             gravity = Gravity.CENTER
         ).apply {
-            setLineSpacing(context.dp(4).toFloat(), 1f)
+            applyLineSpacing(4)
             setPadding(0, 0, 0, context.dp(Space.XL))
         }
 
@@ -255,7 +256,7 @@ class BarrierView(
             gravity = Gravity.CENTER,
             maxLines = 2
         ).apply {
-            setLineSpacing(context.dp(3).toFloat(), 1f)
+            applyLineSpacing(3)
             setPadding(
                 context.dp(Space.XXL),
                 0,

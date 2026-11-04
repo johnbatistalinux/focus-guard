@@ -39,6 +39,12 @@ object Palette {
     const val TEXT_SECONDARY: Int = 0xFF98989F.toInt()
     const val TEXT_MUTED: Int = 0xFF636366.toInt()
 
+    /** Sheet grabber pill. */
+    const val GRABBER: Int = 0xFF48484A.toInt()
+
+    /** iOS list-row press feedback: ~12% white, no ripple ring. */
+    const val ROW_HIGHLIGHT: Int = 0x1FFFFFFF
+
     const val ACCENT: Int = 0xFF0A84FF.toInt()
     const val ACCENT_ON: Int = 0xFFFFFFFF.toInt()
     const val ACCENT_SUBTLE: Int = 0x240A84FF
@@ -65,9 +71,11 @@ object TypeScale {
     const val LABEL_SP = 13f
     const val CAPTION_SP = 12f
     const val OVERLINE_SP = 11f
+    const val TAB_SP = 10.5f
     const val OVERLINE_TRACKING = 0.06f
     const val LARGE_TITLE_TRACKING = -0.02f
-    const val BODY_LINE_SP = 20f
+    const val TITLE_TRACKING = -0.014f
+    const val LABEL_TRACKING = -0.006f
 }
 
 object Space {
@@ -84,6 +92,9 @@ object Space {
 
 object Radius {
     const val SMALL = 12
+    const val BUTTON = 14
+    const val ALERT = 14
+    const val SEGMENT = 7
     const val CARD = 18
     const val SHEET = 28
     const val PILL = 999
@@ -93,6 +104,8 @@ object Motion {
     const val FAST = 150L
     const val BASE = 220L
     const val SLOW = 320L
+    const val SHEET_ENTER = 260L
+    const val SHEET_EXIT = 180L
 }
 
 object Theme {
@@ -109,6 +122,21 @@ object Theme {
         context.resources.displayMetrics
     ).toInt()
 
+    /**
+     * Fixed one-physical-pixel hairline: used for card borders so they stay razor
+     * sharp on every density bucket (iOS specular 1px border).
+     */
+    fun hairlinePx(): Int = 1
+
+    /**
+     * Density-scaled hairline: used for dividers inside boxes, which must keep a
+     * constant optical weight relative to dp-sized content.
+     */
+    fun hairlineDp(context: Context): Int = dp(context, 1)
+
+    /** Applies the iOS body leading (extra spacing on top of the natural line height). */
+    fun lineSpacing(context: Context, extraDp: Int = 4): Float = dp(context, extraDp).toFloat()
+
     fun box(
         fillColor: Int,
         cornerDp: Int = Radius.CARD,
@@ -120,7 +148,10 @@ object Theme {
         cornerRadius = cornerDp * density
         setColor(fillColor)
         if (strokeColor != null && strokeWidthDp > 0) {
-            setStroke((strokeWidthDp * density + 0.5f).toInt(), strokeColor)
+            setStroke(
+                (strokeWidthDp * density + 0.5f).toInt().coerceAtLeast(hairlinePx()),
+                strokeColor
+            )
         }
     }
 
@@ -136,7 +167,7 @@ object Theme {
         shape = GradientDrawable.RECTANGLE
         cornerRadius = dp(context, cornerDp).toFloat()
         setColor(fillColor)
-        setStroke(1, strokeColor)
+        setStroke(hairlinePx(), strokeColor)
     }
 
     fun cardRipple(
@@ -199,6 +230,21 @@ object Theme {
         BOLD,
         letterSpacing = TypeScale.LARGE_TITLE_TRACKING
     )
+
+    /**
+     * iOS body paragraph: 15sp secondary text with the standard 4dp leading.
+     * Replaces the duplicated inline `setLineSpacing(dp(4))` calls.
+     */
+    fun bodyText(
+        context: Context,
+        value: CharSequence,
+        sizeSp: Float = TypeScale.BODY_SP,
+        color: Int = Palette.TEXT_SECONDARY,
+        maxLines: Int = Int.MAX_VALUE,
+        extraDp: Int = 4
+    ): TextView = text(context, value, sizeSp, color, maxLines = maxLines).apply {
+        setLineSpacing(lineSpacing(context, extraDp), 1f)
+    }
 
     fun attachSpringPress(view: View, scaleDown: Float = 0.97f) {
         if (isReducedMotion(view.context)) return

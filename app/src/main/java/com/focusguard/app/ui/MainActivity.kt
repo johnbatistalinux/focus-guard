@@ -190,7 +190,7 @@ class MainActivity : Activity() {
         val label = Theme.text(
             this,
             getString(labelRes),
-            10.5f,
+            TypeScale.TAB_SP,
             Palette.TEXT_MUTED,
             Theme.MEDIUM,
             gravity = Gravity.CENTER
@@ -211,10 +211,10 @@ class MainActivity : Activity() {
         for ((itemIndex, item) in navItems.withIndex()) {
             val selected = itemIndex == index
             item.icon.setColorFilter(
-                if (selected) Palette.ACCENT else Palette.TEXT_MUTED,
+                if (selected) Palette.ACCENT else Palette.TEXT_SECONDARY,
                 PorterDuff.Mode.SRC_IN
             )
-            item.label.setTextColor(if (selected) Palette.ACCENT else Palette.TEXT_MUTED)
+            item.label.setTextColor(if (selected) Palette.ACCENT else Palette.TEXT_SECONDARY)
         }
         refreshUi()
     }
