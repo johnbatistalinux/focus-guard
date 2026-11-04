@@ -49,7 +49,7 @@ class ReclaimedCardView(context: Context) : LinearLayout(context) {
                 context.getString(R.string.today_reclaimed_overline).uppercase(),
                 TypeScale.OVERLINE_SP,
                 Palette.TEXT_MUTED,
-                Theme.MEDIUM,
+                Theme.WEIGHT_MEDIUM,
                 TypeScale.OVERLINE_TRACKING
             ).apply {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -69,7 +69,7 @@ class ReclaimedCardView(context: Context) : LinearLayout(context) {
             "0",
             38f,
             Palette.SAGE,
-            Theme.BOLD,
+            Theme.WEIGHT_BOLD,
             letterSpacing = -0.02f
         ).apply {
             fontFeatureSettings = "tnum"
@@ -92,7 +92,7 @@ class ReclaimedCardView(context: Context) : LinearLayout(context) {
             "",
             TypeScale.LABEL_SP,
             Palette.TEXT_PRIMARY,
-            Theme.MEDIUM
+            Theme.WEIGHT_MEDIUM
         ).apply {
             setPadding(0, context.dp(Space.XS), 0, 0)
         }
@@ -199,7 +199,7 @@ class ReclaimedCardView(context: Context) : LinearLayout(context) {
                     success -> Palette.TEXT_SECONDARY
                     else -> Palette.TEXT_MUTED
                 },
-                if (isToday) Theme.MEDIUM else Theme.SANS,
+                if (isToday) Theme.WEIGHT_MEDIUM else Theme.WEIGHT_REGULAR,
                 gravity = Gravity.CENTER
             )
             column.addView(circle)

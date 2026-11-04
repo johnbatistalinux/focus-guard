@@ -69,7 +69,7 @@ class ServiceStatusCard(
             orientation = VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        titleView = Theme.text(context, "", TypeScale.TITLE_M_SP, Palette.TEXT_PRIMARY, Theme.MEDIUM)
+        titleView = Theme.text(context, "", TypeScale.TITLE_M_SP, Palette.TEXT_PRIMARY, Theme.WEIGHT_MEDIUM)
         bodyView = Theme.text(context, "", TypeScale.CAPTION_SP, Palette.TEXT_SECONDARY).apply {
             applyLineSpacing(3)
             setPadding(0, context.dp(Space.XS), 0, 0)
@@ -140,7 +140,7 @@ class ServiceStatusCard(
                     context.getString(R.string.service_steps_title).uppercase(),
                     TypeScale.OVERLINE_SP,
                     Palette.TEXT_MUTED,
-                    Theme.MEDIUM,
+                    Theme.WEIGHT_MEDIUM,
                     TypeScale.OVERLINE_TRACKING
                 ).apply { setPadding(0, 0, 0, context.dp(Space.XS)) }
             )
@@ -160,7 +160,7 @@ class ServiceStatusCard(
                     (index + 1).toString(),
                     TypeScale.CAPTION_SP,
                     Palette.ACCENT,
-                    Theme.MEDIUM,
+                    Theme.WEIGHT_MEDIUM,
                     gravity = Gravity.CENTER
                 ).apply {
                     val size = context.dp(22)

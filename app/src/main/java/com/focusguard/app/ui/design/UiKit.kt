@@ -107,7 +107,7 @@ fun button(
         gravity = Gravity.CENTER
         setTextColor(textColor)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, if (style == ButtonStyle.PRIMARY) 16f else 15f)
-        typeface = Theme.MEDIUM
+        typeface = Theme.font(context, Theme.WEIGHT_MEDIUM)
         background = Theme.ripple(fill, corner, density, strokeColor = stroke, strokeWidthDp = if (stroke != null) 1 else 0)
         val padH = context.dp(20)
         val padV = context.dp(if (style == ButtonStyle.PRIMARY) 14 else 12)
@@ -136,7 +136,7 @@ fun sectionHeader(
         title.toString().uppercase(),
         TypeScale.OVERLINE_SP,
         Palette.TEXT_MUTED,
-        Theme.MEDIUM,
+        Theme.WEIGHT_MEDIUM,
         TypeScale.OVERLINE_TRACKING
     ).apply {
         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -148,7 +148,7 @@ fun sectionHeader(
             actionText,
             TypeScale.LABEL_SP,
             Palette.ACCENT,
-            Theme.MEDIUM
+            Theme.WEIGHT_MEDIUM
         ).apply {
             gravity = Gravity.CENTER
             val padH = context.dp(10)
@@ -173,7 +173,7 @@ fun statusChip(
     label,
     TypeScale.CAPTION_SP,
     textColor,
-    Theme.MEDIUM
+    Theme.WEIGHT_MEDIUM
 ).apply {
     gravity = Gravity.CENTER
     setPadding(context.dp(10), context.dp(4), context.dp(10), context.dp(4))
@@ -194,7 +194,7 @@ fun monogram(
         letter,
         if (sizeDp >= 40) 16f else 13f,
         brand,
-        Theme.BOLD,
+        Theme.WEIGHT_BOLD,
         gravity = Gravity.CENTER
     ).apply {
         val size = context.dp(sizeDp)
@@ -285,7 +285,7 @@ fun inputField(
     setHintTextColor(Palette.TEXT_MUTED)
     setTextColor(Palette.TEXT_PRIMARY)
     setTextSize(TypedValue.COMPLEX_UNIT_SP, TypeScale.BODY_SP)
-    typeface = Theme.SANS
+    typeface = Theme.font(context)
     background = Theme.cardBox(context, Palette.ELEVATED, Radius.SMALL)
     val padH = context.dp(14)
     val padV = context.dp(12)
@@ -321,7 +321,7 @@ fun emptyState(
         background = Theme.box(Palette.ACCENT_SUBTLE, Radius.PILL)
     }
     addView(iconBg)
-    addView(Theme.text(context, title, TypeScale.TITLE_M_SP, Palette.TEXT_PRIMARY, Theme.MEDIUM, gravity = Gravity.CENTER))
+    addView(Theme.text(context, title, TypeScale.TITLE_M_SP, Palette.TEXT_PRIMARY, Theme.WEIGHT_MEDIUM, gravity = Gravity.CENTER))
     addView(Theme.text(context, body, TypeScale.BODY_SP, Palette.TEXT_SECONDARY, gravity = Gravity.CENTER).apply {
         applyLineSpacing(4)
         setPadding(0, context.dp(Space.XS), 0, context.dp(Space.L))

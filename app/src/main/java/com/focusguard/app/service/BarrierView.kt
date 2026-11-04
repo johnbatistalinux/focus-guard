@@ -76,7 +76,7 @@ class BarrierView(
             "",
             TypeScale.OVERLINE_SP,
             Palette.TEXT_MUTED,
-            Theme.MEDIUM,
+            Theme.WEIGHT_MEDIUM,
             TypeScale.OVERLINE_TRACKING,
             Gravity.CENTER
         ).apply {
@@ -89,7 +89,7 @@ class BarrierView(
             "",
             TypeScale.TITLE_L_SP + 2f,
             Palette.TEXT_PRIMARY,
-            Theme.BOLD,
+            Theme.WEIGHT_BOLD,
             letterSpacing = -0.015f,
             gravity = Gravity.CENTER,
             maxLines = 2
@@ -118,7 +118,7 @@ class BarrierView(
             "",
             TypeScale.TIMER_SP,
             Palette.ACCENT,
-            Theme.BOLD,
+            Theme.WEIGHT_BOLD,
             letterSpacing = -0.02f,
             gravity = Gravity.CENTER
         ).apply {
@@ -183,7 +183,7 @@ class BarrierView(
             "",
             TypeScale.CAPTION_SP,
             Palette.SAGE,
-            Theme.MEDIUM,
+            Theme.WEIGHT_MEDIUM,
             gravity = Gravity.CENTER
         ).apply {
             visibility = GONE
@@ -228,7 +228,7 @@ class BarrierView(
             "",
             TypeScale.TIMER_SP,
             Palette.TEXT_PRIMARY,
-            Theme.BOLD,
+            Theme.WEIGHT_BOLD,
             letterSpacing = -0.02f,
             gravity = Gravity.CENTER,
             maxLines = 1
@@ -242,7 +242,7 @@ class BarrierView(
             "",
             TypeScale.OVERLINE_SP,
             Palette.TEXT_MUTED,
-            Theme.MEDIUM,
+            Theme.WEIGHT_MEDIUM,
             TypeScale.OVERLINE_TRACKING,
             Gravity.CENTER,
             1

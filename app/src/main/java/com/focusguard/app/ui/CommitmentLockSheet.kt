@@ -78,7 +78,7 @@ class CommitmentLockSheet(
                         context.getString(R.string.commitment_days_option, days),
                         TypeScale.BODY_SP,
                         Palette.TEXT_PRIMARY,
-                        Theme.MEDIUM
+                        Theme.WEIGHT_MEDIUM
                     ).apply {
                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                     }

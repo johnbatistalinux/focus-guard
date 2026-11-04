@@ -92,7 +92,7 @@ class GroupCardView(
             orientation = VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        nameView = Theme.text(context, group.name, TypeScale.TITLE_M_SP, Palette.TEXT_PRIMARY, Theme.MEDIUM)
+        nameView = Theme.text(context, group.name, TypeScale.TITLE_M_SP, Palette.TEXT_PRIMARY, Theme.WEIGHT_MEDIUM)
         metaView = Theme.text(context, "", TypeScale.CAPTION_SP, Palette.TEXT_MUTED).apply {
             setPadding(0, context.dp(2), 0, 0)
         }
@@ -121,7 +121,7 @@ class GroupCardView(
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, context.dp(Space.M), 0, 0)
         }
-        quotaText = Theme.text(context, "", TypeScale.LABEL_SP, Palette.TEXT_SECONDARY, Theme.MEDIUM)
+        quotaText = Theme.text(context, "", TypeScale.LABEL_SP, Palette.TEXT_SECONDARY, Theme.WEIGHT_MEDIUM)
             .apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
         statusChipView = statusChip(context, "", Palette.TEXT_MUTED, Palette.ELEVATED)
         quotaHeader.addView(quotaText)
@@ -161,7 +161,7 @@ class GroupCardView(
             context.getString(R.string.group_view_apps, appCount),
             TypeScale.LABEL_SP,
             Palette.ACCENT,
-            Theme.MEDIUM
+            Theme.WEIGHT_MEDIUM
         ).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }

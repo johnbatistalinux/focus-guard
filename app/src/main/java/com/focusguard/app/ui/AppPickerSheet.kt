@@ -205,7 +205,7 @@ class AppPickerSheet(
                 app.displayName,
                 TypeScale.BODY_SP,
                 Palette.TEXT_PRIMARY,
-                Theme.MEDIUM,
+                Theme.WEIGHT_MEDIUM,
                 maxLines = 1
             ).apply { ellipsize = TextUtils.TruncateAt.END }
         )

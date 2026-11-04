@@ -197,7 +197,7 @@ class OnboardingActivity : Activity() {
             getString(R.string.onboarding_apps_selected, selectedAppIds.size),
             TypeScale.LABEL_SP,
             Palette.ACCENT,
-            Theme.MEDIUM
+            Theme.WEIGHT_MEDIUM
         ).apply {
             setPadding(0, dp(Space.M), 0, dp(Space.S))
         }
@@ -293,7 +293,7 @@ class OnboardingActivity : Activity() {
                     preset.title,
                     TypeScale.TITLE_M_SP,
                     if (selected) Palette.ACCENT else Palette.TEXT_PRIMARY,
-                    Theme.MEDIUM
+                    Theme.WEIGHT_MEDIUM
                 ).apply {
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 }

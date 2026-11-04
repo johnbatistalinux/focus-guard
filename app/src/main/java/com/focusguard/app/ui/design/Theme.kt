@@ -18,6 +18,8 @@ import android.view.WindowInsets
 import android.view.animation.DecelerateInterpolator
 import android.widget.TextView
 
+import com.focusguard.app.R
+
 /**
  * Apple Design Language (iOS Pure Dark Mode) design tokens: true OLED black canvas,
  * elevated graphite inset-grouped surfaces, subtle 1px specular borders,
@@ -110,11 +112,44 @@ object Motion {
 
 object Theme {
 
-    val SANS: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-    val MEDIUM: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    val BOLD: Typeface = Typeface.create("sans-serif", Typeface.BOLD)
-    val LIGHT: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+    const val WEIGHT_LIGHT = 300
+    const val WEIGHT_REGULAR = 400
+    const val WEIGHT_MEDIUM = 500
+    const val WEIGHT_SEMIBOLD = 600
+    const val WEIGHT_BOLD = 700
+
     private val SPRING_INTERPOLATOR = DecelerateInterpolator(1.6f)
+    private val typefaceCache = HashMap<Int, Typeface>()
+
+    /**
+     * Resolves the bundled Inter instance for [weight], cached for the process.
+     * Falls back to the platform sans-serif family if the font resource cannot be
+     * loaded on an OEM device, so typography can degrade but never crash.
+     */
+    fun font(context: Context, weight: Int = WEIGHT_REGULAR): Typeface {
+        synchronized(typefaceCache) { typefaceCache[weight]?.let { return it } }
+        val resolved = loadTypeface(context.applicationContext, weight)
+        synchronized(typefaceCache) { typefaceCache[weight] = resolved }
+        return resolved
+    }
+
+    private fun loadTypeface(context: Context, weight: Int): Typeface {
+        val fontRes = when (weight) {
+            WEIGHT_LIGHT, WEIGHT_REGULAR -> R.font.inter_regular
+            WEIGHT_MEDIUM -> R.font.inter_medium
+            WEIGHT_SEMIBOLD -> R.font.inter_semibold
+            else -> R.font.inter_bold
+        }
+        return runCatching { context.resources.getFont(fontRes) }
+            .getOrElse { fallbackTypeface(weight) }
+    }
+
+    private fun fallbackTypeface(weight: Int): Typeface = when (weight) {
+        WEIGHT_LIGHT -> Typeface.create("sans-serif-light", Typeface.NORMAL)
+        WEIGHT_MEDIUM, WEIGHT_SEMIBOLD -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        WEIGHT_BOLD -> Typeface.create("sans-serif", Typeface.BOLD)
+        else -> Typeface.create("sans-serif", Typeface.NORMAL)
+    }
 
     fun dp(context: Context, value: Int): Int = TypedValue.applyDimension(
         TypedValue.COMPLEX_UNIT_DIP,
@@ -201,7 +236,7 @@ object Theme {
         value: CharSequence,
         sizeSp: Float = TypeScale.BODY_SP,
         color: Int = Palette.TEXT_PRIMARY,
-        typeface: Typeface = SANS,
+        weight: Int = WEIGHT_REGULAR,
         letterSpacing: Float = 0f,
         gravity: Int = Gravity.START,
         maxLines: Int = Int.MAX_VALUE
@@ -209,7 +244,7 @@ object Theme {
         text = value
         setTextColor(color)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
-        this.typeface = typeface
+        this.typeface = font(context, weight)
         this.letterSpacing = letterSpacing
         this.gravity = gravity
         this.maxLines = maxLines
@@ -227,7 +262,7 @@ object Theme {
         value,
         TypeScale.DISPLAY_SP,
         Palette.TEXT_PRIMARY,
-        BOLD,
+        WEIGHT_BOLD,
         letterSpacing = TypeScale.LARGE_TITLE_TRACKING
     )
 
@@ -240,9 +275,17 @@ object Theme {
         value: CharSequence,
         sizeSp: Float = TypeScale.BODY_SP,
         color: Int = Palette.TEXT_SECONDARY,
+        weight: Int = WEIGHT_REGULAR,
         maxLines: Int = Int.MAX_VALUE,
         extraDp: Int = 4
-    ): TextView = text(context, value, sizeSp, color, maxLines = maxLines).apply {
+    ): TextView = text(
+        context,
+        value,
+        sizeSp,
+        color,
+        weight,
+        maxLines = maxLines
+    ).apply {
         setLineSpacing(lineSpacing(context, extraDp), 1f)
     }
 

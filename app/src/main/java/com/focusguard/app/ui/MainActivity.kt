@@ -192,7 +192,7 @@ class MainActivity : Activity() {
             getString(labelRes),
             TypeScale.TAB_SP,
             Palette.TEXT_MUTED,
-            Theme.MEDIUM,
+            Theme.WEIGHT_MEDIUM,
             gravity = Gravity.CENTER
         ).apply {
             setPadding(0, dp(3), 0, 0)

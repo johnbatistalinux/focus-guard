@@ -227,7 +227,7 @@ class GroupConfigSheet(
         context.getString(resId).uppercase(),
         TypeScale.OVERLINE_SP,
         Palette.TEXT_MUTED,
-        Theme.MEDIUM,
+        Theme.WEIGHT_MEDIUM,
         TypeScale.OVERLINE_TRACKING
     ).apply {
         setPadding(0, 0, 0, context.dp(Space.S))
@@ -238,7 +238,7 @@ class GroupConfigSheet(
         context.getString(resId),
         TypeScale.TITLE_M_SP,
         Palette.TEXT_PRIMARY,
-        Theme.MEDIUM
+        Theme.WEIGHT_MEDIUM
     ).apply {
         setPadding(0, context.dp(Space.M), 0, context.dp(Space.S))
     }
@@ -317,7 +317,7 @@ class GroupConfigSheet(
                 stateListAnimator = null
                 gravity = Gravity.CENTER
                 setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, TypeScale.LABEL_SP)
-                typeface = Theme.MEDIUM
+                typeface = Theme.font(context, Theme.WEIGHT_MEDIUM)
                 isEnabled = !isLocked
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     marginEnd = context.dp(Space.XS)
@@ -355,7 +355,7 @@ class GroupConfigSheet(
         }
         if (showLabel) {
             top.addView(
-                Theme.text(context, label, TypeScale.LABEL_SP, Palette.TEXT_PRIMARY, Theme.MEDIUM).apply {
+                Theme.text(context, label, TypeScale.LABEL_SP, Palette.TEXT_PRIMARY, Theme.WEIGHT_MEDIUM).apply {
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 }
             )
@@ -371,7 +371,7 @@ class GroupConfigSheet(
             initialLabel,
             TypeScale.LABEL_SP,
             Palette.ACCENT,
-            Theme.MEDIUM
+            Theme.WEIGHT_MEDIUM
         ).apply {
             fontFeatureSettings = "tnum"
             background = Theme.box(Palette.ACCENT_SUBTLE, Radius.PILL)
@@ -529,7 +529,7 @@ class GroupConfigSheet(
                 stateListAnimator = null
                 gravity = Gravity.CENTER
                 setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, TypeScale.CAPTION_SP)
-                typeface = Theme.MEDIUM
+                typeface = Theme.font(context, Theme.WEIGHT_MEDIUM)
                 isEnabled = !isLocked
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     marginEnd = context.dp(Space.XS)

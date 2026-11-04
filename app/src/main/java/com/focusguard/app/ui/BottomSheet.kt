@@ -104,7 +104,7 @@ open class BottomSheet(context: Context) : Dialog(context, R.style.Theme_FocusGu
             "",
             TypeScale.TITLE_L_SP,
             Palette.TEXT_PRIMARY,
-            Theme.BOLD,
+            Theme.WEIGHT_BOLD,
             letterSpacing = -0.015f
         ).apply { visibility = View.GONE }
 

@@ -86,7 +86,7 @@ class TodayScreen(
             "",
             TypeScale.CAPTION_SP,
             Palette.DANGER,
-            Theme.MEDIUM
+            Theme.WEIGHT_MEDIUM
         ).apply {
             visibility = View.GONE
             background = Theme.cardBox(context, Palette.DANGER_SUBTLE, Radius.SMALL, Palette.DANGER)
@@ -118,13 +118,13 @@ class TodayScreen(
             context.getString(R.string.today_session_active),
             TypeScale.LABEL_SP,
             Palette.ACCENT,
-            Theme.MEDIUM
+            Theme.WEIGHT_MEDIUM
         ).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         sessionHeader.addView(sessionTitle)
         sessionCard.addView(sessionHeader)
-        sessionBody = Theme.text(context, "", TypeScale.TITLE_M_SP, Palette.TEXT_PRIMARY, Theme.MEDIUM).apply {
+        sessionBody = Theme.text(context, "", TypeScale.TITLE_M_SP, Palette.TEXT_PRIMARY, Theme.WEIGHT_MEDIUM).apply {
             setPadding(0, context.dp(Space.XS), 0, context.dp(Space.M))
         }
         sessionCard.addView(sessionBody)
@@ -233,7 +233,7 @@ class TodayScreen(
                     groupState.group.name,
                     TypeScale.BODY_SP,
                     if (groupState.group.enabled) Palette.TEXT_PRIMARY else Palette.TEXT_MUTED,
-                    Theme.MEDIUM
+                    Theme.WEIGHT_MEDIUM
                 ).apply {
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 }

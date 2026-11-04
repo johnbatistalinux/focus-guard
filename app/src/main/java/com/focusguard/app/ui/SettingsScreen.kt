@@ -155,7 +155,7 @@ class SettingsScreen(
                 context.getString(R.string.settings_version, appVersionName()),
                 TypeScale.CAPTION_SP,
                 Palette.TEXT_MUTED,
-                Theme.MEDIUM
+                Theme.WEIGHT_MEDIUM
             ).apply {
                 setPadding(0, context.dp(Space.M), 0, 0)
             }
@@ -209,7 +209,7 @@ class SettingsScreen(
                 title,
                 TypeScale.BODY_SP,
                 if (danger) Palette.DANGER else Palette.TEXT_PRIMARY,
-                Theme.MEDIUM
+                Theme.WEIGHT_MEDIUM
             )
         )
         addView(

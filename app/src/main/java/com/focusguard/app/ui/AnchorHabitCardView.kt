@@ -62,7 +62,7 @@ class AnchorHabitCardView(
                 context.getString(R.string.anchor_title),
                 TypeScale.LABEL_SP,
                 Palette.TEXT_SECONDARY,
-                Theme.MEDIUM
+                Theme.WEIGHT_MEDIUM
             )
         )
         summaryTextView = Theme.text(

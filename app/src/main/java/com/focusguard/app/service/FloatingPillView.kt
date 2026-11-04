@@ -68,7 +68,7 @@ class FloatingPillView(
             "",
             TypeScale.LABEL_SP,
             Palette.TEXT_PRIMARY,
-            Theme.BOLD,
+            Theme.WEIGHT_BOLD,
             gravity = Gravity.CENTER
         ).apply {
             fontFeatureSettings = "tnum"
