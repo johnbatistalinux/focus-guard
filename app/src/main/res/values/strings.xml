@@ -161,8 +161,9 @@
     <string name="overlay_breathe_ready">Pausa concluída</string>
     <string name="overlay_pause_cue">A vontade de abrir o feed passa. Ela só precisa de alguns segundos.</string>
     <string name="overlay_pause_cue_ready">A pausa terminou. A escolha continua sendo sua.</string>
-    <string name="overlay_quota_remaining">Restam %1$s de cota hoje</string>
-    <string name="overlay_continue">Continuar por %1$d min</string>
+    <string name="overlay_quota_remaining">Restam %1$s hoje</string>
+    <string name="overlay_continue">Entrar por %1$d min</string>
+    <string name="overlay_enter_for">Entrar por</string>
     <string name="overlay_session_option">%1$d min</string>
     <string name="overlay_waiting">Aguarde %1$d s</string>
     <string name="overlay_quick">Só responder (1 min)</string>
@@ -172,14 +173,14 @@
     <!-- Overlay: hard block -->
     <string name="overlay_block_overline">BLOQUEIO ATIVO · %1$s</string>
     <string name="overlay_block_cooldown_label">ATÉ LIBERAR</string>
-    <string name="overlay_block_cooldown_meta">Grupo %1$s · libera às %2$s</string>
+    <string name="overlay_block_cooldown_meta">Espera ativa · libera às %1$s</string>
     <string name="overlay_block_cooldown_meta_simple">Libera às %1$s</string>
     <string name="overlay_block_quota_value">Amanhã</string>
     <string name="overlay_block_quota_label">COTA DIÁRIA ESGOTADA</string>
-    <string name="overlay_block_quota_meta">Grupo %1$s · volta à meia-noite</string>
+    <string name="overlay_block_quota_meta">Cota diária esgotada · volta amanhã</string>
     <string name="overlay_block_quota_meta_simple">Volta à meia-noite</string>
     <string name="overlay_block_quiet_label">TOQUE DE RECOLHER</string>
-    <string name="overlay_block_quiet_meta">Grupo %1$s · protegido até %2$s</string>
+    <string name="overlay_block_quiet_meta">Toque de recolher · até %1$s</string>
     <string name="overlay_block_quiet_meta_simple">Protegido até %1$s</string>
     <string name="overlay_block_return_home">Voltar ao início</string>
 

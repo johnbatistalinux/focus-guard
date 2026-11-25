@@ -1,13 +1,14 @@
 package com.focusguard.app.service
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
-import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -16,289 +17,369 @@ import android.widget.TextView
 import com.focusguard.app.R
 import com.focusguard.app.domain.BlockReason
 import com.focusguard.app.domain.InterventionAction
-import com.focusguard.app.ui.design.ButtonStyle
 import com.focusguard.app.ui.design.Palette
-import com.focusguard.app.ui.design.applyLineSpacing
 import com.focusguard.app.ui.design.Radius
 import com.focusguard.app.ui.design.Space
 import com.focusguard.app.ui.design.Theme
 import com.focusguard.app.ui.design.TypeScale
-import com.focusguard.app.ui.design.button
+import com.focusguard.app.ui.design.applyLineSpacing
 import com.focusguard.app.ui.design.dp
 import com.focusguard.app.ui.design.formatClock
+import com.focusguard.app.ui.design.hapticConfirm
+import com.focusguard.app.ui.design.hapticLight
 import com.focusguard.app.ui.design.matchWrap
+import com.focusguard.app.ui.design.withAlpha
 
 /**
- * Full-screen barrier used by both the mindful pause and the hard block.
- * The view is built once and rebound in place so the 1 Hz ticker never
- * allocates a new hierarchy.
+ * Minimalist full-screen intervention overlay shared by the mindful pause and
+ * hard-block states. Built once in a calm 3-zone OLED layout (quiet header,
+ * typographic focal center, thumb-zone actions) and rebound in place with zero
+ * per-tick allocations.
  */
 class BarrierView(
     context: Context,
-    private val reducedMotion: Boolean,
     private val onExitToHome: () -> Unit,
     private val onConfirmSession: (Int) -> Unit
 ) : LinearLayout(context) {
 
-    private val overline: TextView
-    private val title: TextView
-    private val ringContainer: FrameLayout
-    private val ringView: View
-    private val counter: TextView
-    private val cue: TextView
-    private val quotaContainer: LinearLayout
-    private val quotaFill: View
-    private val quotaInfo: TextView
-    private val reclaimedHint: TextView
+    // Top zone — whisper-quiet app & group context
+    private val statusDot: View
+    private val statusDotDrawable: GradientDrawable
+    private val contextLabel: TextView
+    private var lastStatusDotColor: Int = 0
+
+    // Center zone — Mindful Pause
+    private val pauseGroup: LinearLayout
+    private val pauseCounter: TextView
+    private val readyTitle: TextView
+    private val pauseCue: TextView
+    private val quotaLine: TextView
+    private var lastQuotaColor: Int = 0
+
+    // Center zone — Hard Block
     private val blockGroup: LinearLayout
     private val blockValue: TextView
-    private val blockLabel: TextView
     private val blockMeta: TextView
+    private var lastBlockValueSizeSp: Float = -1f
+
+    // Bottom zone — Thumb-zone actions
     private val exitButton: Button
-    private val proceedButton: Button
+    private val secondarySlot: FrameLayout
+    private val waitingLabel: TextView
+    private val singleProceedButton: Button
+    private val choicesContainer: LinearLayout
     private val sessionChoicesRow: LinearLayout
     private var lastSessionChoices: List<Int> = emptyList()
 
-    private var breathingAnimator: ValueAnimator? = null
-    private var isMindfulPauseActive: Boolean = false
-
     init {
+        val density = context.resources.displayMetrics.density
+
         orientation = VERTICAL
-        gravity = Gravity.CENTER
+        gravity = Gravity.CENTER_HORIZONTAL
         setBackgroundColor(Palette.OVERLAY_BG)
-        setPadding(context.dp(Space.XXL), context.dp(Space.XXXL), context.dp(Space.XXL), context.dp(Space.XXXL))
+        setPadding(
+            context.dp(Space.XXL),
+            context.dp(Space.XL),
+            context.dp(Space.XXL),
+            context.dp(Space.XXL)
+        )
         isFocusable = true
         isFocusableInTouchMode = true
         Theme.applyInsets(this, applyTop = true, applyBottom = true)
 
-        overline = Theme.text(
-            context,
-            "",
-            TypeScale.OVERLINE_SP,
-            Palette.TEXT_MUTED,
-            Theme.WEIGHT_MEDIUM,
-            TypeScale.OVERLINE_TRACKING,
-            Gravity.CENTER
-        ).apply {
-            setPadding(0, 0, 0, context.dp(Space.S))
-            maxLines = 1
+        // ── Top Zone: Minimal Context Header ────────────────────────────────
+        val headerRow = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = matchWrap().apply { topMargin = context.dp(Space.S) }
         }
-
-        title = Theme.text(
-            context,
-            "",
-            TypeScale.TITLE_L_SP + 2f,
-            Palette.TEXT_PRIMARY,
-            Theme.WEIGHT_BOLD,
-            letterSpacing = -0.015f,
-            gravity = Gravity.CENTER,
-            maxLines = 2
-        )
-
-        ringContainer = FrameLayout(context).apply {
-            val size = context.dp(156)
-            layoutParams = LinearLayout.LayoutParams(size, size).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                setMargins(0, context.dp(Space.XL), 0, context.dp(Space.XL))
+        statusDotDrawable = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Palette.TEXT_MUTED)
+        }
+        statusDot = View(context).apply {
+            val dotSize = context.dp(6)
+            layoutParams = LinearLayout.LayoutParams(dotSize, dotSize).apply {
+                marginEnd = context.dp(Space.S)
             }
+            background = statusDotDrawable
         }
-        ringView = View(context).apply {
+        contextLabel = Theme.text(
+            context,
+            "",
+            TypeScale.LABEL_SP,
+            Palette.TEXT_SECONDARY,
+            Theme.WEIGHT_MEDIUM,
+            letterSpacing = TypeScale.LABEL_TRACKING,
+            gravity = Gravity.CENTER,
+            maxLines = 1
+        ).apply {
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        headerRow.addView(statusDot)
+        headerRow.addView(contextLabel)
+
+        // ── Center Zone: Balanced Focal Canvas ──────────────────────────────
+        val centerStage = FrameLayout(context).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+            // Slight upward optical nudge so the focal element sits balanced above the thumb zone.
+            setPadding(0, 0, 0, context.dp(Space.L))
+        }
+
+        // Mindful pause focal group
+        pauseGroup = LinearLayout(context).apply {
+            orientation = VERTICAL
+            gravity = Gravity.CENTER
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Palette.ACCENT_SUBTLE)
-                setStroke(context.dp(2), Palette.ACCENT_TRACK)
-            }
-        }
-        counter = Theme.text(
-            context,
-            "",
-            TypeScale.TIMER_SP,
-            Palette.ACCENT,
-            Theme.WEIGHT_BOLD,
-            letterSpacing = -0.02f,
-            gravity = Gravity.CENTER
-        ).apply {
-            fontFeatureSettings = "tnum"
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.CENTER
             )
         }
-        ringContainer.addView(ringView)
-        ringContainer.addView(counter)
 
-        cue = Theme.text(
+        pauseCounter = Theme.text(
             context,
             "",
-            TypeScale.BODY_SP,
-            Palette.TEXT_SECONDARY,
-            gravity = Gravity.CENTER
-        ).apply {
-            applyLineSpacing(4)
-            setPadding(0, 0, 0, context.dp(Space.XL))
-        }
-
-        quotaContainer = LinearLayout(context).apply {
-            orientation = VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            background = Theme.cardBox(context, Palette.SURFACE, Radius.CARD)
-            val padH = context.dp(Space.L)
-            val padV = context.dp(Space.M)
-            setPadding(padH, padV, padH, padV)
-            layoutParams = matchWrap().apply { bottomMargin = context.dp(Space.XL) }
-        }
-        val track = LinearLayout(context).apply {
-            orientation = HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                context.dp(6)
-            ).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = context.dp(Space.S)
-            }
-            background = Theme.box(Palette.SUNKEN, Radius.PILL)
-        }
-        quotaFill = View(context).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.7f)
-            background = Theme.box(Palette.ACCENT, Radius.PILL)
-        }
-        track.addView(quotaFill)
-        quotaInfo = Theme.text(
-            context,
-            "",
-            TypeScale.CAPTION_SP,
-            Palette.TEXT_MUTED,
-            gravity = Gravity.CENTER
-        )
-        quotaContainer.addView(track)
-        quotaContainer.addView(quotaInfo)
-
-        reclaimedHint = Theme.text(
-            context,
-            "",
-            TypeScale.CAPTION_SP,
-            Palette.SAGE,
-            Theme.WEIGHT_MEDIUM,
-            gravity = Gravity.CENTER
-        ).apply {
-            visibility = GONE
-            setPadding(0, 0, 0, context.dp(Space.M))
-        }
-
-        blockGroup = LinearLayout(context).apply {
-            orientation = VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            visibility = GONE
-            layoutParams = matchWrap()
-        }
-
-        val blockIconSize = context.dp(56)
-        val blockIconCircle = FrameLayout(context).apply {
-            layoutParams = LinearLayout.LayoutParams(blockIconSize, blockIconSize).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = context.dp(Space.XL)
-            }
-            background = Theme.box(
-                Palette.DANGER_SUBTLE,
-                Radius.PILL,
-                context.resources.displayMetrics.density
-            )
-        }
-        blockIconCircle.addView(
-            ImageView(context).apply {
-                setImageResource(R.drawable.ic_lock)
-                imageTintList = ColorStateList.valueOf(Palette.DANGER)
-                scaleType = ImageView.ScaleType.CENTER_INSIDE
-                importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-                layoutParams = FrameLayout.LayoutParams(
-                    context.dp(24),
-                    context.dp(24),
-                    Gravity.CENTER
-                )
-            }
-        )
-
-        blockValue = Theme.text(
-            context,
-            "",
-            TypeScale.TIMER_SP,
+            COUNTER_SP,
             Palette.TEXT_PRIMARY,
-            Theme.WEIGHT_BOLD,
-            letterSpacing = -0.02f,
+            Theme.WEIGHT_LIGHT,
+            letterSpacing = -0.04f,
             gravity = Gravity.CENTER,
             maxLines = 1
         ).apply {
             fontFeatureSettings = "tnum"
-            setPadding(0, 0, 0, context.dp(Space.S))
+            layoutParams = matchWrap().apply { bottomMargin = context.dp(Space.XL) }
         }
 
-        blockLabel = Theme.text(
+        readyTitle = Theme.text(
+            context,
+            context.getString(R.string.overlay_pause_title_ready),
+            READY_TITLE_SP,
+            Palette.TEXT_PRIMARY,
+            Theme.WEIGHT_SEMIBOLD,
+            letterSpacing = -0.024f,
+            gravity = Gravity.CENTER,
+            maxLines = 2
+        ).apply {
+            applyLineSpacing(4)
+            visibility = GONE
+            setPadding(context.dp(Space.S), 0, context.dp(Space.S), 0)
+        }
+
+        pauseCue = Theme.text(
             context,
             "",
-            TypeScale.OVERLINE_SP,
-            Palette.TEXT_MUTED,
-            Theme.WEIGHT_MEDIUM,
-            TypeScale.OVERLINE_TRACKING,
-            Gravity.CENTER,
-            1
-        )
+            TypeScale.BODY_SP,
+            Palette.TEXT_SECONDARY,
+            Theme.WEIGHT_REGULAR,
+            gravity = Gravity.CENTER,
+            maxLines = 2
+        ).apply {
+            applyLineSpacing(4)
+            setPadding(context.dp(Space.M), 0, context.dp(Space.M), 0)
+        }
 
+        quotaLine = Theme.text(
+            context,
+            "",
+            TypeScale.LABEL_SP,
+            Palette.TEXT_MUTED,
+            Theme.WEIGHT_REGULAR,
+            letterSpacing = TypeScale.LABEL_TRACKING,
+            gravity = Gravity.CENTER,
+            maxLines = 1
+        ).apply {
+            fontFeatureSettings = "tnum"
+            layoutParams = matchWrap().apply { topMargin = context.dp(Space.M) }
+        }
+
+        pauseGroup.addView(pauseCounter)
+        pauseGroup.addView(readyTitle)
+        pauseGroup.addView(pauseCue)
+        pauseGroup.addView(quotaLine)
+
+        // Hard block focal group
+        blockGroup = LinearLayout(context).apply {
+            orientation = VERTICAL
+            gravity = Gravity.CENTER
+            visibility = GONE
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+        }
+        val lockIcon = ImageView(context).apply {
+            setImageResource(R.drawable.ic_lock)
+            imageTintList = ColorStateList.valueOf(Palette.TEXT_MUTED)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            val iconSize = context.dp(20)
+            layoutParams = LinearLayout.LayoutParams(iconSize, iconSize).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = context.dp(Space.XL)
+            }
+        }
+        blockValue = Theme.text(
+            context,
+            "",
+            BLOCK_CLOCK_SP,
+            Palette.TEXT_PRIMARY,
+            Theme.WEIGHT_LIGHT,
+            letterSpacing = -0.03f,
+            gravity = Gravity.CENTER,
+            maxLines = 1
+        ).apply {
+            fontFeatureSettings = "tnum"
+        }
         blockMeta = Theme.text(
             context,
             "",
             TypeScale.BODY_SP,
             Palette.TEXT_SECONDARY,
+            Theme.WEIGHT_REGULAR,
             gravity = Gravity.CENTER,
             maxLines = 2
         ).apply {
             applyLineSpacing(3)
-            setPadding(
-                context.dp(Space.XXL),
-                0,
-                context.dp(Space.XXL),
-                context.dp(Space.XXXL)
+            layoutParams = matchWrap().apply { topMargin = context.dp(Space.M) }
+            setPadding(context.dp(Space.M), 0, context.dp(Space.M), 0)
+        }
+        blockGroup.addView(lockIcon)
+        blockGroup.addView(blockValue)
+        blockGroup.addView(blockMeta)
+
+        centerStage.addView(pauseGroup)
+        centerStage.addView(blockGroup)
+
+        // ── Bottom Zone: Thumb-Zone Actions ─────────────────────────────────
+        val bottomActions = LinearLayout(context).apply {
+            orientation = VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            layoutParams = matchWrap()
+        }
+
+        exitButton = Button(context).apply {
+            isAllCaps = false
+            includeFontPadding = false
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = context.dp(54)
+            stateListAnimator = null
+            gravity = Gravity.CENTER
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setTextColor(Palette.CANVAS)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+            typeface = Theme.font(context, Theme.WEIGHT_SEMIBOLD)
+            background = Theme.ripple(
+                fillColor = Palette.TEXT_PRIMARY,
+                cornerDp = Radius.PILL,
+                density = density,
+                rippleColor = withAlpha(Palette.CANVAS, 0x24)
+            )
+            setPadding(context.dp(Space.XXL), context.dp(14), context.dp(Space.XXL), context.dp(14))
+            layoutParams = matchWrap()
+            Theme.attachSpringPress(this)
+            setOnClickListener { view ->
+                view.hapticConfirm()
+                onExitToHome()
+            }
+        }
+
+        secondarySlot = FrameLayout(context).apply {
+            layoutParams = matchWrap().apply { topMargin = context.dp(Space.M) }
+            minimumHeight = context.dp(76)
+        }
+
+        waitingLabel = Theme.text(
+            context,
+            "",
+            TypeScale.LABEL_SP,
+            Palette.TEXT_MUTED,
+            Theme.WEIGHT_MEDIUM,
+            letterSpacing = TypeScale.LABEL_TRACKING,
+            gravity = Gravity.CENTER,
+            maxLines = 1
+        ).apply {
+            fontFeatureSettings = "tnum"
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
             )
         }
 
-        blockGroup.addView(blockIconCircle)
-        blockGroup.addView(blockValue)
-        blockGroup.addView(blockLabel)
-        blockGroup.addView(blockMeta)
-
-        exitButton = button(context, "", ButtonStyle.PRIMARY) {
-            onExitToHome()
-        }.apply {
-            layoutParams = matchWrap().apply { bottomMargin = context.dp(Space.S) }
+        singleProceedButton = Button(context).apply {
+            isAllCaps = false
+            includeFontPadding = false
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = context.dp(48)
+            stateListAnimator = null
+            gravity = Gravity.CENTER
+            visibility = GONE
+            setTextColor(Palette.TEXT_SECONDARY)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            typeface = Theme.font(context, Theme.WEIGHT_MEDIUM)
+            background = Theme.ripple(
+                fillColor = Color.TRANSPARENT,
+                cornerDp = Radius.PILL,
+                density = density,
+                rippleColor = Palette.RIPPLE
+            )
+            setPadding(context.dp(Space.XL), context.dp(Space.M), context.dp(Space.XL), context.dp(Space.M))
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+            Theme.attachSpringPress(this)
         }
 
-        proceedButton = button(context, "", ButtonStyle.SECONDARY) {
-            onConfirmSession(5)
-        }.apply {
-            layoutParams = matchWrap().apply { bottomMargin = context.dp(Space.S) }
+        choicesContainer = LinearLayout(context).apply {
+            orientation = VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            visibility = GONE
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
         }
-
+        val choicesPrompt = Theme.text(
+            context,
+            context.getString(R.string.overlay_enter_for),
+            TypeScale.CAPTION_SP,
+            Palette.TEXT_MUTED,
+            Theme.WEIGHT_REGULAR,
+            gravity = Gravity.CENTER,
+            maxLines = 1
+        ).apply {
+            setPadding(0, context.dp(Space.XS), 0, context.dp(Space.S))
+        }
         sessionChoicesRow = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER
-            visibility = GONE
-            layoutParams = matchWrap().apply { bottomMargin = context.dp(Space.S) }
+            layoutParams = matchWrap()
         }
+        choicesContainer.addView(choicesPrompt)
+        choicesContainer.addView(sessionChoicesRow)
 
-        addView(overline)
-        addView(title)
-        addView(ringContainer)
-        addView(cue)
-        addView(quotaContainer)
-        addView(reclaimedHint)
-        addView(blockGroup)
-        addView(exitButton)
-        addView(proceedButton)
-        addView(sessionChoicesRow)
+        secondarySlot.addView(waitingLabel)
+        secondarySlot.addView(singleProceedButton)
+        secondarySlot.addView(choicesContainer)
+
+        bottomActions.addView(exitButton)
+        bottomActions.addView(secondarySlot)
+
+        addView(headerRow)
+        addView(centerStage)
+        addView(bottomActions)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -310,79 +391,49 @@ class BarrierView(
     }
 
     fun showMindfulPause(action: InterventionAction.ShowMindfulPause) {
-        isMindfulPauseActive = true
         blockGroup.visibility = GONE
+        pauseGroup.visibility = VISIBLE
+        secondarySlot.visibility = VISIBLE
 
-        title.visibility = VISIBLE
-        overline.visibility = VISIBLE
-        overline.text = if (action.groupName.isNotBlank()) {
-            context.getString(
-                R.string.overlay_pause_overline,
-                action.groupName,
-                action.displayName
-            ).uppercase()
-        } else {
-            context.getString(R.string.overlay_pause_overline_simple, action.displayName).uppercase()
-        }
-        overline.setTextColor(Palette.TEXT_MUTED)
-
-        title.text = context.getString(
-            if (action.readyToStartSession) R.string.overlay_pause_title_ready
-            else R.string.overlay_pause_title
+        bindHeader(
+            displayName = action.displayName,
+            groupName = action.groupName,
+            dotColor = if (action.readyToStartSession) Palette.TEXT_SECONDARY else Palette.TEXT_MUTED
         )
 
-        ringContainer.visibility = VISIBLE
-        counter.visibility = VISIBLE
         if (action.readyToStartSession) {
-            stopBreathing()
-            counter.text = context.getString(R.string.overlay_breathe_ready)
-            counter.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, TypeScale.TITLE_M_SP)
+            pauseCounter.visibility = GONE
+            pauseCue.visibility = GONE
+            readyTitle.visibility = VISIBLE
         } else {
-            counter.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, TypeScale.TIMER_SP)
-            counter.text = formatClock(action.remainingPauseSeconds.toLong())
-            startBreathing()
-        }
-        counter.setTextColor(Palette.ACCENT)
-
-        cue.visibility = VISIBLE
-        cue.text = if (action.breathingCue.isNotBlank()) {
-            action.breathingCue
-        } else {
-            context.getString(
-                if (action.readyToStartSession) R.string.overlay_pause_cue_ready
-                else R.string.overlay_pause_cue
-            )
+            readyTitle.visibility = GONE
+            pauseCounter.visibility = VISIBLE
+            pauseCue.visibility = VISIBLE
+            val sec = action.remainingPauseSeconds.coerceAtLeast(0)
+            pauseCounter.text = if (sec >= 60) formatClock(sec.toLong()) else sec.toString()
+            pauseCue.text = if (action.breathingCue.isNotBlank()) {
+                action.breathingCue
+            } else {
+                context.getString(R.string.overlay_pause_cue)
+            }
         }
 
-        quotaContainer.visibility = VISIBLE
-        quotaInfo.text = context.getString(
+        quotaLine.text = context.getString(
             R.string.overlay_quota_remaining,
             formatClock(action.remainingDailyQuotaSeconds)
         )
-        val ratio = (action.remainingDailyQuotaSeconds / 3600f).coerceIn(0.02f, 1f)
-        quotaFill.layoutParams = LinearLayout.LayoutParams(
-            0,
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            ratio
-        )
-        quotaFill.background = Theme.box(
-            when {
-                action.remainingDailyQuotaSeconds > 900L -> Palette.ACCENT
-                action.remainingDailyQuotaSeconds > 300L -> Palette.WARN
-                else -> Palette.DANGER
-            },
-            Radius.PILL
-        )
+        val quotaColor = when {
+            action.remainingDailyQuotaSeconds <= 60L -> Palette.DANGER
+            action.remainingDailyQuotaSeconds <= 300L -> Palette.WARN
+            action.readyToStartSession -> Palette.TEXT_SECONDARY
+            else -> Palette.TEXT_MUTED
+        }
+        if (quotaColor != lastQuotaColor) {
+            lastQuotaColor = quotaColor
+            quotaLine.setTextColor(quotaColor)
+        }
 
         exitButton.text = action.anchorActionLabel
-        exitButton.isEnabled = true
-        exitButton.alpha = 1f
-
-        reclaimedHint.visibility = if (action.reclaimedMinutesOnAbort > 0) VISIBLE else GONE
-        reclaimedHint.text = context.getString(
-            R.string.overlay_reclaimed_hint,
-            action.reclaimedMinutesOnAbort
-        )
 
         val choices = if (action.availableSessionMinutes.isNotEmpty()) {
             action.availableSessionMinutes
@@ -392,25 +443,79 @@ class BarrierView(
             emptyList()
         }
 
-        if (action.readyToStartSession && choices.size > 1) {
-            proceedButton.visibility = GONE
-            sessionChoicesRow.visibility = VISIBLE
+        if (!action.readyToStartSession) {
+            waitingLabel.visibility = VISIBLE
+            singleProceedButton.visibility = GONE
+            choicesContainer.visibility = GONE
+            waitingLabel.text = context.getString(R.string.overlay_waiting, action.remainingPauseSeconds)
+        } else if (choices.size > 1) {
+            waitingLabel.visibility = GONE
+            singleProceedButton.visibility = GONE
+            choicesContainer.visibility = VISIBLE
             bindSessionChoices(choices)
         } else {
-            sessionChoicesRow.visibility = GONE
-            proceedButton.visibility = VISIBLE
-            proceedButton.isEnabled = action.readyToStartSession
-            proceedButton.alpha = if (action.readyToStartSession) 1f else 0.4f
+            waitingLabel.visibility = GONE
+            choicesContainer.visibility = GONE
+            singleProceedButton.visibility = VISIBLE
             val targetMin = choices.firstOrNull() ?: action.sessionDurationMinutes
-            proceedButton.text = if (action.readyToStartSession) {
-                context.getString(R.string.overlay_continue, targetMin)
-            } else {
-                context.getString(R.string.overlay_waiting, action.remainingPauseSeconds)
-            }
-            proceedButton.setOnClickListener {
+            singleProceedButton.text = context.getString(R.string.overlay_continue, targetMin)
+            singleProceedButton.setOnClickListener { view ->
+                view.hapticLight()
                 onConfirmSession(targetMin)
             }
         }
+    }
+
+    fun showHardBlock(action: InterventionAction.ShowHardBlock) {
+        pauseGroup.visibility = GONE
+        secondarySlot.visibility = GONE
+        blockGroup.visibility = VISIBLE
+
+        bindHeader(
+            displayName = action.displayName,
+            groupName = action.groupName,
+            dotColor = Palette.DANGER
+        )
+
+        when (action.reason) {
+            BlockReason.DAILY_QUOTA_EXCEEDED -> {
+                applyBlockValueSize(BLOCK_WORD_SP)
+                blockValue.text = context.getString(R.string.overlay_block_quota_value)
+                blockMeta.text = context.getString(R.string.overlay_block_quota_meta)
+            }
+            BlockReason.QUIET_HOURS_ACTIVE -> {
+                val unlockAt = unlockClockTime(action.remainingBlockSeconds)
+                applyBlockValueSize(BLOCK_CLOCK_SP)
+                blockValue.text = unlockAt
+                blockMeta.text = context.getString(R.string.overlay_block_quiet_meta, unlockAt)
+            }
+            BlockReason.COOLDOWN_ACTIVE -> {
+                val unlockAt = unlockClockTime(action.remainingBlockSeconds)
+                applyBlockValueSize(BLOCK_CLOCK_SP)
+                blockValue.text = formatClock(action.remainingBlockSeconds)
+                blockMeta.text = context.getString(R.string.overlay_block_cooldown_meta, unlockAt)
+            }
+        }
+
+        exitButton.text = context.getString(R.string.overlay_block_return_home)
+    }
+
+    private fun bindHeader(displayName: String, groupName: String, dotColor: Int) {
+        contextLabel.text = if (groupName.isNotBlank()) {
+            context.getString(R.string.overlay_pause_overline, displayName, groupName)
+        } else {
+            context.getString(R.string.overlay_pause_overline_simple, displayName)
+        }
+        if (dotColor != lastStatusDotColor) {
+            lastStatusDotColor = dotColor
+            statusDotDrawable.setColor(dotColor)
+        }
+    }
+
+    private fun applyBlockValueSize(sizeSp: Float) {
+        if (sizeSp == lastBlockValueSizeSp) return
+        lastBlockValueSizeSp = sizeSp
+        blockValue.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
     }
 
     private fun bindSessionChoices(choices: List<Int>) {
@@ -419,110 +524,48 @@ class BarrierView(
         }
         lastSessionChoices = choices
         sessionChoicesRow.removeAllViews()
+        val density = context.resources.displayMetrics.density
         for ((index, minutes) in choices.withIndex()) {
-            val style = if (index == 0) ButtonStyle.SECONDARY else ButtonStyle.GHOST
-            val label = if (minutes == 1 && choices.size > 1) {
-                context.getString(R.string.overlay_quick)
-            } else {
-                context.getString(R.string.overlay_session_option, minutes)
-            }
-            val choiceBtn = button(context, label, style) {
-                onConfirmSession(minutes)
-            }.apply {
+            val label = context.getString(R.string.overlay_session_option, minutes)
+            val choicePill = Button(context).apply {
+                text = label
+                isAllCaps = false
+                includeFontPadding = false
+                minWidth = 0
+                minimumWidth = 0
+                minHeight = context.dp(48)
+                stateListAnimator = null
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setTextColor(Palette.TEXT_SECONDARY)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                typeface = Theme.font(context, Theme.WEIGHT_MEDIUM)
+                background = Theme.ripple(
+                    fillColor = Color.TRANSPARENT,
+                    cornerDp = Radius.PILL,
+                    density = density,
+                    rippleColor = Palette.RIPPLE,
+                    strokeColor = Palette.HAIRLINE,
+                    strokeWidthDp = 1
+                )
+                setPadding(context.dp(Space.M), context.dp(Space.M), context.dp(Space.M), context.dp(Space.M))
                 layoutParams = LinearLayout.LayoutParams(
                     0,
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     1f
                 ).apply {
                     if (index < choices.lastIndex) {
-                        marginEnd = context.dp(Space.XS)
+                        marginEnd = context.dp(Space.S)
                     }
                 }
-            }
-            sessionChoicesRow.addView(choiceBtn)
-        }
-    }
-
-    fun showHardBlock(action: InterventionAction.ShowHardBlock) {
-        isMindfulPauseActive = false
-        stopBreathing()
-
-        overline.visibility = VISIBLE
-        overline.text = context.getString(R.string.overlay_block_overline, action.displayName)
-        overline.setTextColor(Palette.DANGER)
-
-        title.visibility = GONE
-        ringContainer.visibility = GONE
-        cue.visibility = GONE
-        quotaContainer.visibility = GONE
-        reclaimedHint.visibility = GONE
-        proceedButton.visibility = GONE
-        sessionChoicesRow.visibility = GONE
-
-        blockGroup.visibility = VISIBLE
-        when (action.reason) {
-            BlockReason.DAILY_QUOTA_EXCEEDED -> {
-                blockValue.text = context.getString(R.string.overlay_block_quota_value)
-                blockLabel.text = context.getString(R.string.overlay_block_quota_label)
-                blockMeta.text = if (action.groupName.isNotBlank()) {
-                    context.getString(R.string.overlay_block_quota_meta, action.groupName)
-                } else {
-                    context.getString(R.string.overlay_block_quota_meta_simple)
+                Theme.attachSpringPress(this)
+                setOnClickListener { view ->
+                    view.hapticLight()
+                    onConfirmSession(minutes)
                 }
             }
-            BlockReason.QUIET_HOURS_ACTIVE -> {
-                val unlockAt = unlockClockTime(action.remainingBlockSeconds)
-                blockValue.text = unlockAt
-                blockLabel.text = context.getString(R.string.overlay_block_quiet_label)
-                blockMeta.text = if (action.groupName.isNotBlank()) {
-                    context.getString(R.string.overlay_block_quiet_meta, action.groupName, unlockAt)
-                } else {
-                    context.getString(R.string.overlay_block_quiet_meta_simple, unlockAt)
-                }
-            }
-            BlockReason.COOLDOWN_ACTIVE -> {
-                blockValue.text = formatClock(action.remainingBlockSeconds)
-                blockLabel.text = context.getString(R.string.overlay_block_cooldown_label)
-                val unlockAt = unlockClockTime(action.remainingBlockSeconds)
-                blockMeta.text = if (action.groupName.isNotBlank()) {
-                    context.getString(
-                        R.string.overlay_block_cooldown_meta,
-                        action.groupName,
-                        unlockAt
-                    )
-                } else {
-                    context.getString(R.string.overlay_block_cooldown_meta_simple, unlockAt)
-                }
-            }
+            sessionChoicesRow.addView(choicePill)
         }
-
-        exitButton.text = context.getString(R.string.overlay_block_return_home)
-        exitButton.isEnabled = true
-        exitButton.alpha = 1f
-    }
-
-    fun startBreathing() {
-        if (reducedMotion) return
-        if (breathingAnimator != null) return
-        breathingAnimator = ValueAnimator.ofFloat(0.9f, 1.1f).apply {
-            duration = 4000L
-            repeatMode = ValueAnimator.REVERSE
-            repeatCount = ValueAnimator.INFINITE
-            interpolator = AccelerateDecelerateInterpolator()
-            addUpdateListener { anim ->
-                val scale = anim.animatedValue as Float
-                ringView.scaleX = scale
-                ringView.scaleY = scale
-            }
-            start()
-        }
-    }
-
-    fun stopBreathing() {
-        breathingAnimator?.cancel()
-        breathingAnimator = null
-        ringView.scaleX = 1f
-        ringView.scaleY = 1f
     }
 
     private fun unlockClockTime(remainingSeconds: Long): String = runCatching {
@@ -530,4 +573,11 @@ class BarrierView(
             .plusSeconds(remainingSeconds.coerceAtLeast(0L))
             .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
     }.getOrDefault("--:--")
+
+    private companion object {
+        const val COUNTER_SP = 72f
+        const val READY_TITLE_SP = 28f
+        const val BLOCK_CLOCK_SP = 56f
+        const val BLOCK_WORD_SP = 40f
+    }
 }

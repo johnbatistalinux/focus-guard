@@ -104,11 +104,7 @@ class DashboardPresenter(
                     isCustom = true
                 )
             val usage = store.getUsageState(appId, today)
-            if (group.sharedQuota) {
-                usedSeconds = maxOf(usedSeconds, usage.usedDailySeconds)
-            } else {
-                usedSeconds += usage.usedDailySeconds
-            }
+            usedSeconds = maxOf(usedSeconds, usage.usedDailySeconds)
             cooldownUntilMs = maxOf(cooldownUntilMs, usage.cooldownUntilRealtimeMs)
             apps.add(
                 AppUsageRow(

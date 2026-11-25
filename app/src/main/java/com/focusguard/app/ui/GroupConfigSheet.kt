@@ -54,10 +54,7 @@ class GroupConfigSheet(
     private var progressivePause = group.progressivePauseEnabled
     private var sharedQuota = group.sharedQuota
     private var taperingEnabled = group.taperingEnabled
-    private var taperingTargetMin = group.taperingTargetQuotaMinutes.coerceIn(
-        group.sessionDurationMinutes,
-        group.dailyQuotaMinutes
-    )
+    private var taperingTargetMin = clampTaperingTarget(group.taperingTargetQuotaMinutes)
     private var taperingStartEpochDay = group.taperingStartEpochDay
     private var quietHoursEnabled = group.quietHoursEnabled
     private var quietHoursStartMin = group.quietHoursStartMinute
@@ -68,8 +65,10 @@ class GroupConfigSheet(
     private lateinit var quietStartHost: LinearLayout
     private lateinit var quietEndHost: LinearLayout
     private val iconButtons = ArrayList<FrameLayout>()
+    private lateinit var pauseSeekBar: SeekBar
     private lateinit var sessionSeekBar: SeekBar
     private lateinit var sessionValText: TextView
+    private lateinit var cooldownSeekBar: SeekBar
     private lateinit var quotaSeekBar: SeekBar
     private lateinit var quotaValText: TextView
     private lateinit var pauseValText: TextView
@@ -111,7 +110,7 @@ class GroupConfigSheet(
 
         body.addView(section(R.string.group_config_rhythm))
         val rhythmCard = groupedCard(context, bottomMarginDp = Space.L)
-        val (_, pauseText, pauseRow) = buildSliderRow(
+        val (pBar, pauseText, pauseRow) = buildSliderRow(
             context.getString(R.string.group_config_pause),
             mindfulPauseSec,
             FocusLimits.PAUSE_SECONDS,
@@ -121,6 +120,7 @@ class GroupConfigSheet(
             valueText.text = context.getString(R.string.unit_seconds, value)
             updatePresetsHighlight()
         }
+        pauseSeekBar = pBar
         pauseValText = pauseText
         rhythmCard.addView(pauseRow)
 
@@ -141,13 +141,16 @@ class GroupConfigSheet(
                 dailyQuotaMin = quota
                 syncQuotaBar()
             }
+            if (taperingTargetMin < sessionDurationMin || taperingTargetMin > dailyQuotaMin) {
+                syncTaperingBar()
+            }
             updatePresetsHighlight()
         }
         sessionSeekBar = sBar
         sessionValText = sText
         rhythmCard.addView(sRow)
 
-        val (_, cooldownText, cooldownRow) = buildSliderRow(
+        val (cBar, cooldownText, cooldownRow) = buildSliderRow(
             context.getString(R.string.group_config_cooldown),
             cooldownMin,
             FocusLimits.COOLDOWN_MINUTES,
@@ -157,6 +160,7 @@ class GroupConfigSheet(
             valueText.text = FocusLimits.formatDurationMinutes(value)
             updatePresetsHighlight()
         }
+        cooldownSeekBar = cBar
         cooldownValText = cooldownText
         rhythmCard.addView(cooldownRow)
         body.addView(rhythmCard)
@@ -465,17 +469,21 @@ class GroupConfigSheet(
         quotaValText.text = context.getString(R.string.unit_minutes, dailyQuotaMin)
     }
 
+    private fun clampTaperingTarget(value: Int): Int {
+        val minAllowed = minOf(maxOf(sessionDurationMin, FocusLimits.DAILY_QUOTA_MINUTES.first), dailyQuotaMin)
+        return value.coerceIn(minAllowed, dailyQuotaMin)
+    }
+
     private fun syncTaperingBar() {
         if (!::taperingSeekBar.isInitialized) return
-        taperingTargetMin = taperingTargetMin.coerceIn(
-            maxOf(sessionDurationMin, FocusLimits.DAILY_QUOTA_MINUTES.first),
-            dailyQuotaMin
-        )
+        taperingTargetMin = clampTaperingTarget(taperingTargetMin)
         taperingSeekBar.progress = taperingTargetMin - FocusLimits.DAILY_QUOTA_MINUTES.first
         taperingValText.text = context.getString(R.string.unit_minutes, taperingTargetMin)
     }
 
     private fun syncAll() {
+        pauseSeekBar.progress = mindfulPauseSec - FocusLimits.PAUSE_SECONDS.first
+        cooldownSeekBar.progress = cooldownMin - FocusLimits.COOLDOWN_MINUTES.first
         syncSessionBar()
         syncQuotaBar()
         syncTaperingBar()
@@ -495,10 +503,7 @@ class GroupConfigSheet(
             FocusLimits.DAILY_QUOTA_MINUTES,
             context.getString(R.string.unit_minutes, taperingTargetMin)
         ) { value, valueText ->
-            val clamped = value.coerceIn(
-                maxOf(sessionDurationMin, FocusLimits.DAILY_QUOTA_MINUTES.first),
-                dailyQuotaMin
-            )
+            val clamped = clampTaperingTarget(value)
             taperingTargetMin = clamped
             valueText.text = context.getString(R.string.unit_minutes, clamped)
             if (clamped != value) {
@@ -600,10 +605,7 @@ class GroupConfigSheet(
         val footer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val saveButton = button(context, context.getString(R.string.action_save), ButtonStyle.PRIMARY) {
             val finalName = nameInput.text.toString().trim().ifEmpty { group.name }
-            val finalTaperingTarget = taperingTargetMin.coerceIn(
-                maxOf(sessionDurationMin, FocusLimits.DAILY_QUOTA_MINUTES.first),
-                dailyQuotaMin
-            )
+            val finalTaperingTarget = clampTaperingTarget(taperingTargetMin)
             val finalTaperingStart = if (taperingEnabled) {
                 if (taperingStartEpochDay > 0L) taperingStartEpochDay else SystemTimeProvider.currentEpochDay()
             } else {

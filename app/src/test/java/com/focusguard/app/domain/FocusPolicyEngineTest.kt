@@ -2,6 +2,7 @@ package com.focusguard.app.domain
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -1155,6 +1156,120 @@ class FocusPolicyEngineTest {
         val block = engine.onWindowPackageChanged("com.instagram.android") as InterventionAction.ShowHardBlock
         assertEquals(BlockReason.COOLDOWN_ACTIVE, block.reason)
         assertEquals(300L, block.remainingBlockSeconds)
+    }
+
+    @Test
+    fun `sessao ativa que cruza meia-noite nao contamina a cota do dia seguinte com uso do dia anterior`() {
+        val groupUsageKey = "group_${FocusGroup.DEFAULT_GROUP_SOCIAL_ID}"
+        // Dia 1: ja usou 25 min (1500s) de 30 min (1800s)
+        fakeStore.saveUsageState(
+            AppUsageState(
+                appId = groupUsageKey,
+                epochDay = fakeTime.currentEpochDay(),
+                usedDailySeconds = 1500L
+            )
+        )
+        fakeStore.saveUsageState(
+            AppUsageState(
+                appId = "instagram",
+                epochDay = fakeTime.currentEpochDay(),
+                usedDailySeconds = 1500L
+            )
+        )
+
+        engine.onWindowPackageChanged("com.instagram.android")
+        repeat(10) {
+            fakeTime.advanceSeconds(1)
+            engine.onSecondTick()
+        }
+        engine.onConfirmStartSession() // 5 min = 300s
+
+        // Consome 10s ainda no Dia 1
+        repeat(10) {
+            fakeTime.advanceSeconds(1)
+            engine.onSecondTick()
+        }
+
+        // Vira meia-noite para o Dia 2 durante a sessao ativa
+        fakeTime.advanceDays(1)
+        repeat(20) {
+            fakeTime.advanceSeconds(1)
+            engine.onSecondTick()
+        }
+        engine.onWindowPackageChanged("com.android.launcher3")
+
+        val day2GroupUsage = fakeStore.getUsageState(groupUsageKey, fakeTime.currentEpochDay())
+        val day2AppUsage = fakeStore.getUsageState("instagram", fakeTime.currentEpochDay())
+        assertEquals(20L, day2GroupUsage.usedDailySeconds)
+        assertEquals(20L, day2AppUsage.usedDailySeconds)
+    }
+
+    @Test
+    fun `janela de tolerancia de sessao pausada respeita a duracao propria de cada grupo`() {
+        val longSessionGroup = FocusGroup(
+            id = "grp_video",
+            name = "Videos",
+            enabled = true,
+            appIds = setOf("youtube"),
+            mindfulPauseSeconds = 5,
+            sessionDurationMinutes = 15,
+            cooldownMinutes = 10,
+            dailyQuotaMinutes = 60
+        )
+        fakeStore.saveConfig(
+            FocusConfig(
+                enabledAppIds = setOf("youtube"),
+                sessionDurationMinutes = 5, // global legado menor que o grupo
+                groups = listOf(longSessionGroup)
+            )
+        )
+
+        engine.onWindowPackageChanged("com.google.android.youtube")
+        repeat(5) {
+            fakeTime.advanceSeconds(1)
+            engine.onSecondTick()
+        }
+        engine.onConfirmStartSession() // 15 min
+
+        // Sai para o launcher e fica 7 min fora (> 5 min global, mas < 15 min do grupo)
+        engine.onWindowPackageChanged("com.android.launcher3")
+        fakeTime.advanceSeconds(7 * 60L)
+
+        // Deve retomar a sessao pausada sem expirar nem exigir nova pausa
+        val resumed = engine.onWindowPackageChanged("com.google.android.youtube")
+        assertTrue(resumed is InterventionAction.ShowFloatingTimer)
+    }
+
+    @Test
+    fun `resetRuntimeState limpa sessao ativa, pausada e guardas em memoria`() {
+        engine.onWindowPackageChanged("com.instagram.android")
+        repeat(10) {
+            fakeTime.advanceSeconds(1)
+            engine.onSecondTick()
+        }
+        engine.onConfirmStartSession()
+        assertTrue(engine.hasForegroundSession())
+        assertTrue(fakeStore.getSessionGuards().isNotEmpty())
+
+        engine.resetRuntimeState()
+
+        assertFalse(engine.hasForegroundSession())
+        assertNull(engine.getActiveSessionSnapshot())
+        assertTrue(fakeStore.getSessionGuards().isEmpty())
+    }
+
+    @Test
+    fun `effectiveDailyQuotaMinutes nao falha com IllegalArgumentException se sessao exceder cota`() {
+        val legacyGroup = FocusGroup(
+            id = "grp_legacy",
+            name = "Legado",
+            sessionDurationMinutes = 20,
+            dailyQuotaMinutes = 10,
+            taperingEnabled = true,
+            taperingTargetQuotaMinutes = 10,
+            taperingStartEpochDay = 20_000L
+        )
+        assertEquals(10, legacyGroup.effectiveDailyQuotaMinutes(20_005L))
     }
 
     private class FakeTimeProvider(

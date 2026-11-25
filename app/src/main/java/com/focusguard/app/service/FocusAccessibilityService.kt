@@ -155,6 +155,7 @@ class FocusAccessibilityService : AccessibilityService() {
 
         // ENTRADA: abrir um app monitorado (ou um alias dele) recomeça/retoma a sessão.
         if (isMonitoredPackage(pkgName)) {
+            mainHandler.removeCallbacks(delayedDismissRunnable)
             lastMonitoredPackage = pkgName
             currentForegroundPackage = pkgName
             exitTracker.reset()
@@ -225,6 +226,7 @@ class FocusAccessibilityService : AccessibilityService() {
      * Shows a demo barrier for the settings screen without mutating engine state.
      */
     fun previewBarrier(): Boolean {
+        mainHandler.removeCallbacks(delayedDismissRunnable)
         if (overlayController.isShowingBarrier()) {
             overlayController.dismissAll()
         }
@@ -484,8 +486,12 @@ class FocusAccessibilityService : AccessibilityService() {
             isImeVisible = true
         }
 
+        val activeWindowIds = HashSet<Int>(interactiveWindows.size)
         for (window in interactiveWindows) {
             val winId = window.id
+            if (winId >= 0) {
+                activeWindowIds.add(winId)
+            }
             when (window.type) {
                 AccessibilityWindowInfo.TYPE_INPUT_METHOD -> isImeVisible = true
                 AccessibilityWindowInfo.TYPE_APPLICATION -> {
@@ -518,6 +524,9 @@ class FocusAccessibilityService : AccessibilityService() {
                     }
                 }
             }
+        }
+        if (windowPackageById.isNotEmpty()) {
+            windowPackageById.keys.retainAll(activeWindowIds)
         }
         cachedIsImeVisibleOnScreen = isImeVisible
         return WindowExitArbiter.ForegroundSnapshot(
@@ -644,7 +653,8 @@ class FocusAccessibilityService : AccessibilityService() {
     fun reloadConfigAndFilter() {
         if (!::store.isInitialized) return
         store.invalidateConfigCache()
-        syncDynamicPackageFilter(forceTargetedOnly = !isListeningToAllPackages)
+        val forceTargetedOnly = !::policyEngine.isInitialized || !policyEngine.shouldListenToAllPackages()
+        syncDynamicPackageFilter(forceTargetedOnly = forceTargetedOnly)
     }
 
     private fun syncDynamicPackageFilter(forceTargetedOnly: Boolean) {

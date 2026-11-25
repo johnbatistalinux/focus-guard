@@ -448,9 +448,10 @@ class FocusPreferencesStore(
                 val enabled = parts[3].toBooleanStrictOrNull() ?: true
                 val appIds = if (parts[4].isBlank()) emptySet() else parts[4].split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
                 val pauseSec = parts[5].toIntOrNull()?.coerceIn(FocusLimits.PAUSE_SECONDS) ?: DEFAULT_PAUSE_SEC
-                val sessionMin = parts[6].toIntOrNull()?.coerceIn(FocusLimits.SESSION_MINUTES) ?: DEFAULT_SESSION_MIN
+                val rawSessionMin = parts[6].toIntOrNull()?.coerceIn(FocusLimits.SESSION_MINUTES) ?: DEFAULT_SESSION_MIN
                 val cooldownMin = parts[7].toIntOrNull()?.coerceIn(FocusLimits.COOLDOWN_MINUTES) ?: DEFAULT_COOLDOWN_MIN
                 val dailyQuotaMin = parts[8].toIntOrNull()?.coerceIn(FocusLimits.DAILY_QUOTA_MINUTES) ?: DEFAULT_DAILY_QUOTA_MIN
+                val sessionMin = minOf(rawSessionMin, dailyQuotaMin)
                 val progressive = parts[9].toBooleanStrictOrNull() ?: true
                 val shared = parts[10].toBooleanStrictOrNull() ?: true
                 val taperingEnabled = parts.getOrNull(11)?.toBooleanStrictOrNull() ?: false

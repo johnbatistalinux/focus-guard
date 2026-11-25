@@ -366,24 +366,44 @@ class MainActivity : Activity() {
     }
 
     private fun confirmResetToday() {
+        if (policyEngine.getSettingsLockStatus().isLocked) {
+            notifyLockedAttempt()
+            return
+        }
         IosAlert.confirm(
             this,
             getString(R.string.reset_today_title),
             getString(R.string.reset_today_body),
-            getString(R.string.reset_today_action)) {
+            getString(R.string.reset_today_action)
+        ) {
+            if (policyEngine.getSettingsLockStatus().isLocked) {
+                notifyLockedAttempt()
+                return@confirm
+            }
             store.resetTodayStats()
+            policyEngine.resetRuntimeState()
             FocusAccessibilityService.notifyConfigUpdated()
             refreshUi()
         }.show()
     }
 
     private fun confirmResetAll() {
+        if (policyEngine.getSettingsLockStatus().isLocked) {
+            notifyLockedAttempt()
+            return
+        }
         IosAlert.confirm(
             this,
             getString(R.string.reset_all_title),
             getString(R.string.reset_all_body),
-            getString(R.string.reset_all_action)) {
+            getString(R.string.reset_all_action)
+        ) {
+            if (policyEngine.getSettingsLockStatus().isLocked) {
+                notifyLockedAttempt()
+                return@confirm
+            }
             store.resetAllStats()
+            policyEngine.resetRuntimeState()
             FocusAccessibilityService.notifyConfigUpdated()
             refreshUi()
         }.show()

@@ -53,7 +53,7 @@ class OverlayController(
             }
             is InterventionAction.ShowFloatingTimer -> {
                 removeBarrier()
-                showOrUpdateFloatingPill(action.remainingSessionSeconds, action.totalSessionSeconds)
+                showOrUpdateFloatingPill(action.remainingSessionSeconds)
             }
         }
     }
@@ -114,15 +114,9 @@ class OverlayController(
      */
     fun isImeVisible(): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val metricsIme = runCatching {
+            return runCatching {
                 windowManager.currentWindowMetrics.windowInsets.isVisible(WindowInsets.Type.ime())
             }.getOrDefault(false)
-            if (metricsIme) return true
-            val viewIme = runCatching {
-                pillView?.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
-            }.getOrDefault(false)
-            if (viewIme) return true
-            return false
         }
         @Suppress("DEPRECATION")
         val bottomInset = pillView?.rootWindowInsets?.systemWindowInsetBottom ?: 0
@@ -161,7 +155,6 @@ class OverlayController(
         if (view == null) {
             view = BarrierView(
                 context,
-                reducedMotion = Theme.isReducedMotion(context),
                 onExitToHome = { handleExitToHome() },
                 onConfirmSession = { quick -> handleConfirmSession(quick) }
             )
@@ -215,7 +208,6 @@ class OverlayController(
 
     private fun removeBarrier() {
         val view = barrierView ?: return
-        view.stopBreathing()
         barrierView = null
         barrierParams = null
         lastKeepScreenOn = null
@@ -224,7 +216,7 @@ class OverlayController(
         }
     }
 
-    private fun showOrUpdateFloatingPill(remainingSeconds: Long, totalSeconds: Long) {
+    private fun showOrUpdateFloatingPill(remainingSeconds: Long) {
         val attachedView = pillView?.takeIf { it.isAttachedToWindow }
         if (pillView != null && attachedView == null) {
             // WindowManager dropped the overlay (e.g. IME inset reconfiguration by the OEM):
@@ -233,7 +225,7 @@ class OverlayController(
             pillParams = null
         }
         val view = attachedView ?: createAndAttachFloatingPill() ?: return
-        view.bind(remainingSeconds, totalSeconds)
+        view.bind(remainingSeconds)
     }
 
     private fun createAndAttachFloatingPill(): FloatingPillView? {

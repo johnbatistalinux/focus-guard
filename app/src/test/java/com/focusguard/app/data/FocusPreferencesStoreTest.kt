@@ -358,6 +358,19 @@ class FocusPreferencesStoreTest {
         assertEquals(false, legacyLoaded.quietHoursEnabled)
     }
 
+    @Test
+    fun `deserializacao de grupo limita sessionDurationMinutes a dailyQuotaMinutes`() {
+        // Grupo corrompido/legado com sessao de 30 min e cota diaria de 15 min
+        backend.putString(
+            "cfg_focus_groups_v1",
+            "grp_corrupt|Corrompido|social|true|instagram|10|30|10|15|true|true|true|10|20000|false|1350|450"
+        )
+
+        val loaded = store.getConfig().groups.single()
+        assertEquals(15, loaded.dailyQuotaMinutes)
+        assertEquals(15, loaded.sessionDurationMinutes)
+    }
+
     private class FakeKeyValueBackend : KeyValueBackend {
         private val stringSets = mutableMapOf<String, Set<String>>()
         private val ints = mutableMapOf<String, Int>()

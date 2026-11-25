@@ -173,26 +173,27 @@ class FocusPolicyEngine(
         val activeState = currentState as? EngineState.InActiveSession
         if (activeState != null && activeState.app.id != targetApp.id) {
             val otherGroup = resolveGroupForApp(config, activeState.app.id)
-            val elapsedInSession = (activeState.initialSessionSeconds - activeState.remainingSessionSeconds).coerceAtLeast(0L)
-            val flushedUsedDaily = activeState.baseUsedDailySeconds + elapsedInSession
-            val flushedAppUsedDaily = activeState.baseAppUsedDailySeconds + elapsedInSession
-            val (usage, appUsage) = getEffectiveUsage(activeState.app.id, otherGroup, today, nowMs)
+            val reconciled = reconcileSessionForDayRollover(activeState, otherGroup, today, nowMs)
+            val elapsedInSession = (reconciled.initialSessionSeconds - reconciled.remainingSessionSeconds).coerceAtLeast(0L)
+            val flushedUsedDaily = reconciled.baseUsedDailySeconds + elapsedInSession
+            val flushedAppUsedDaily = reconciled.baseAppUsedDailySeconds + elapsedInSession
+            val (usage, appUsage) = getEffectiveUsage(reconciled.app.id, otherGroup, today, nowMs)
             store.saveUsageState(usage.copy(usedDailySeconds = flushedUsedDaily))
             if (appUsage != null) {
                 store.saveUsageState(appUsage.copy(usedDailySeconds = flushedAppUsedDaily))
             }
-            val pausedOther = if (!activeState.isPausedInBackground) {
-                activeState.copy(
-                    initialSessionSeconds = activeState.remainingSessionSeconds,
+            val pausedOther = if (!reconciled.isPausedInBackground) {
+                reconciled.copy(
+                    initialSessionSeconds = reconciled.remainingSessionSeconds,
                     isPausedInBackground = true,
                     pausedAtRealtimeMs = nowMs,
                     baseUsedDailySeconds = flushedUsedDaily,
                     baseAppUsedDailySeconds = flushedAppUsedDaily
                 )
             } else {
-                activeState
+                reconciled
             }
-            pausedSessionsByAppId[activeState.app.id] = pausedOther
+            pausedSessionsByAppId[reconciled.app.id] = pausedOther
             currentState = EngineState.Idle
         }
 
@@ -272,6 +273,7 @@ class FocusPolicyEngine(
 
             val effectiveRemaining = minOf(existingSession.remainingSessionSeconds, remainingDailySeconds)
             val resumed = existingSession.copy(
+                sessionEpochDay = today,
                 initialSessionSeconds = effectiveRemaining,
                 remainingSessionSeconds = effectiveRemaining,
                 isPausedInBackground = false,
@@ -366,12 +368,21 @@ class FocusPolicyEngine(
         store.saveSessionGuards(emptyList())
     }
 
+    /**
+     * Limpa o estado em memória de sessões ativas/pausadas e guardas persistidos
+     * (usado ao resetar estatísticas do dia nas configurações).
+     */
+    fun resetRuntimeState() {
+        pausedSessionsByAppId.clear()
+        currentState = EngineState.Idle
+        store.saveSessionGuards(emptyList())
+    }
+
     private fun purgeExpiredBackgroundSessions(
         nowMs: Long,
         todayEpochDay: Long,
         config: FocusConfig
     ) {
-        val graceLimitMs = config.sessionDurationSeconds * 1000L
         val active = currentState as? EngineState.InActiveSession
         if (active != null && active.isPausedInBackground) {
             pausedSessionsByAppId[active.app.id] = active
@@ -381,6 +392,8 @@ class FocusPolicyEngine(
         val iterator = pausedSessionsByAppId.entries.iterator()
         while (iterator.hasNext()) {
             val entry = iterator.next().value
+            val entryGroup = resolveGroupForApp(config, entry.app.id)
+            val graceLimitMs = entryGroup.sessionDurationSeconds * 1000L
             val awayMs = if (entry.isPausedInBackground) (nowMs - entry.pausedAtRealtimeMs).coerceAtLeast(0L) else 0L
             if (entry.isPausedInBackground && awayMs > graceLimitMs) {
                 iterator.remove()
@@ -584,11 +597,12 @@ class FocusPolicyEngine(
         }
         val cooldownUntil = if (discountedCooldownMs > 0L) nowMs + discountedCooldownMs else 0L
 
-        val segmentElapsed = (state.initialSessionSeconds - unusedSeconds).coerceAtLeast(0L)
-        val flushedUsedDaily = state.baseUsedDailySeconds + segmentElapsed
-        val flushedAppUsedDaily = state.baseAppUsedDailySeconds + segmentElapsed
+        val reconciled = reconcileSessionForDayRollover(state, group, today, nowMs)
+        val segmentElapsed = (reconciled.initialSessionSeconds - unusedSeconds).coerceAtLeast(0L)
+        val flushedUsedDaily = reconciled.baseUsedDailySeconds + segmentElapsed
+        val flushedAppUsedDaily = reconciled.baseAppUsedDailySeconds + segmentElapsed
 
-        val (usage, appUsage) = getEffectiveUsage(state.app.id, group, today, nowMs)
+        val (usage, appUsage) = getEffectiveUsage(reconciled.app.id, group, today, nowMs)
         store.saveUsageState(usage.copy(usedDailySeconds = flushedUsedDaily, cooldownUntilRealtimeMs = cooldownUntil))
         if (appUsage != null) {
             store.saveUsageState(appUsage.copy(usedDailySeconds = flushedAppUsedDaily, cooldownUntilRealtimeMs = cooldownUntil))
@@ -662,35 +676,36 @@ class FocusPolicyEngine(
                 }
 
                 val group = resolveGroupForApp(config, state.app.id)
-                val newRemainingSession = state.remainingSessionSeconds - 1L
-                val elapsedInSession = (state.initialSessionSeconds - newRemainingSession).coerceAtLeast(0L)
-                val newUsedDaily = state.baseUsedDailySeconds + elapsedInSession
-                val newAppUsedDaily = state.baseAppUsedDailySeconds + elapsedInSession
+                val active = reconcileSessionForDayRollover(state, group, today, nowMs)
+                val newRemainingSession = active.remainingSessionSeconds - 1L
+                val elapsedInSession = (active.initialSessionSeconds - newRemainingSession).coerceAtLeast(0L)
+                val newUsedDaily = active.baseUsedDailySeconds + elapsedInSession
+                val newAppUsedDaily = active.baseAppUsedDailySeconds + elapsedInSession
                 val effectiveQuotaSec = group.effectiveDailyQuotaSeconds(today)
                 val newRemainingDaily = (effectiveQuotaSec - newUsedDaily).coerceAtLeast(0L)
                 val gName = groupDisplayName(group)
 
                 if (group.isWithinQuietHours(minuteOfDay)) {
-                    val (usage, appUsage) = getEffectiveUsage(state.app.id, group, today, nowMs)
+                    val (usage, appUsage) = getEffectiveUsage(active.app.id, group, today, nowMs)
                     store.saveUsageState(usage.copy(usedDailySeconds = newUsedDaily))
                     if (appUsage != null) {
                         store.saveUsageState(appUsage.copy(usedDailySeconds = newAppUsedDaily))
                     }
-                    pausedSessionsByAppId.remove(state.app.id)
+                    pausedSessionsByAppId.remove(active.app.id)
                     currentState = EngineState.Idle
                     persistSessionGuards()
-                    return InterventionAction.KickToHome(appId = state.app.id, reason = BlockReason.QUIET_HOURS_ACTIVE)
+                    return InterventionAction.KickToHome(appId = active.app.id, reason = BlockReason.QUIET_HOURS_ACTIVE)
                 }
 
                 // Se a sessão acabou OU a cota diária acabou neste segundo
                 if (newRemainingSession <= 0L || newRemainingDaily <= 0L) {
                     val cooldownDurationMs = computeCompletedSessionCooldownSeconds(
-                        state = state,
+                        state = active,
                         group = group,
                         newRemainingDaily = newRemainingDaily
                     ) * 1000L
                     val cooldownUntil = nowMs + cooldownDurationMs
-                    val (usage, appUsage) = getEffectiveUsage(state.app.id, group, today, nowMs)
+                    val (usage, appUsage) = getEffectiveUsage(active.app.id, group, today, nowMs)
                     store.saveUsageState(
                         usage.copy(
                             usedDailySeconds = newUsedDaily,
@@ -708,7 +723,7 @@ class FocusPolicyEngine(
                     if (newRemainingDaily <= 0L) {
                         markTodayQuotaExceededInReward(today)
                     }
-                    pausedSessionsByAppId.remove(state.app.id)
+                    pausedSessionsByAppId.remove(active.app.id)
                     currentState = EngineState.Idle
                     persistSessionGuards()
                     val reason = if (newRemainingDaily <= 0L) {
@@ -716,23 +731,23 @@ class FocusPolicyEngine(
                     } else {
                         BlockReason.COOLDOWN_ACTIVE
                     }
-                    InterventionAction.KickToHome(appId = state.app.id, reason = reason)
+                    InterventionAction.KickToHome(appId = active.app.id, reason = reason)
                 } else {
                     if (elapsedInSession % USAGE_FLUSH_INTERVAL_SECONDS == 0L) {
-                        val (usage, appUsage) = getEffectiveUsage(state.app.id, group, today, nowMs)
+                        val (usage, appUsage) = getEffectiveUsage(active.app.id, group, today, nowMs)
                         store.saveUsageState(usage.copy(usedDailySeconds = newUsedDaily))
                         if (appUsage != null) {
                             store.saveUsageState(appUsage.copy(usedDailySeconds = newAppUsedDaily))
                         }
                     }
-                    currentState = state.copy(remainingSessionSeconds = newRemainingSession)
+                    currentState = active.copy(remainingSessionSeconds = newRemainingSession)
                     InterventionAction.ShowFloatingTimer(
-                        appId = state.app.id,
-                        displayName = state.app.displayName,
+                        appId = active.app.id,
+                        displayName = active.app.displayName,
                         remainingSessionSeconds = newRemainingSession,
                         remainingDailyQuotaSeconds = newRemainingDaily,
                         groupName = gName,
-                        totalSessionSeconds = state.chosenSessionSeconds
+                        totalSessionSeconds = active.chosenSessionSeconds
                     )
                 }
             }
@@ -1155,28 +1170,29 @@ class FocusPolicyEngine(
                 val group = resolveGroupForApp(config, state.app.id)
                 val today = timeProvider.currentEpochDay()
                 val nowMs = timeProvider.elapsedRealtimeMs()
-                val elapsedInSession = (state.initialSessionSeconds - state.remainingSessionSeconds).coerceAtLeast(0L)
-                val flushedUsedDaily = state.baseUsedDailySeconds + elapsedInSession
-                val flushedAppUsedDaily = state.baseAppUsedDailySeconds + elapsedInSession
+                val reconciled = reconcileSessionForDayRollover(state, group, today, nowMs)
+                val elapsedInSession = (reconciled.initialSessionSeconds - reconciled.remainingSessionSeconds).coerceAtLeast(0L)
+                val flushedUsedDaily = reconciled.baseUsedDailySeconds + elapsedInSession
+                val flushedAppUsedDaily = reconciled.baseAppUsedDailySeconds + elapsedInSession
 
-                val (usage, appUsage) = getEffectiveUsage(state.app.id, group, today, nowMs)
+                val (usage, appUsage) = getEffectiveUsage(reconciled.app.id, group, today, nowMs)
                 store.saveUsageState(usage.copy(usedDailySeconds = flushedUsedDaily))
                 if (appUsage != null) {
                     store.saveUsageState(appUsage.copy(usedDailySeconds = flushedAppUsedDaily))
                 }
 
-                val paused = if (!state.isPausedInBackground) {
-                    state.copy(
-                        initialSessionSeconds = state.remainingSessionSeconds,
+                val paused = if (!reconciled.isPausedInBackground) {
+                    reconciled.copy(
+                        initialSessionSeconds = reconciled.remainingSessionSeconds,
                         isPausedInBackground = true,
                         pausedAtRealtimeMs = nowMs,
                         baseUsedDailySeconds = flushedUsedDaily,
                         baseAppUsedDailySeconds = flushedAppUsedDaily
                     )
                 } else {
-                    state
+                    reconciled
                 }
-                pausedSessionsByAppId[state.app.id] = paused
+                pausedSessionsByAppId[reconciled.app.id] = paused
                 currentState = paused
             }
             is EngineState.InMindfulPause, is EngineState.InHardBlock -> {
@@ -1241,6 +1257,24 @@ class FocusPolicyEngine(
         store.saveSessionGuards(emptyList())
     }
 
+    private fun reconcileSessionForDayRollover(
+        state: EngineState.InActiveSession,
+        group: FocusGroup,
+        todayEpochDay: Long,
+        nowMs: Long
+    ): EngineState.InActiveSession {
+        if (todayEpochDay <= state.sessionEpochDay) {
+            return state
+        }
+        val (usage, appUsage) = getEffectiveUsage(state.app.id, group, todayEpochDay, nowMs)
+        return state.copy(
+            sessionEpochDay = todayEpochDay,
+            initialSessionSeconds = state.remainingSessionSeconds,
+            baseUsedDailySeconds = usage.usedDailySeconds,
+            baseAppUsedDailySeconds = appUsage?.usedDailySeconds ?: usage.usedDailySeconds
+        )
+    }
+
     private fun finalizeInterruptedSession(
         state: EngineState.InActiveSession,
         config: FocusConfig,
@@ -1248,13 +1282,14 @@ class FocusPolicyEngine(
         nowMs: Long
     ) {
         val group = resolveGroupForApp(config, state.app.id)
-        val elapsedInSession = (state.initialSessionSeconds - state.remainingSessionSeconds).coerceAtLeast(0L)
-        val flushedUsedDaily = state.baseUsedDailySeconds + elapsedInSession
-        val flushedAppUsedDaily = state.baseAppUsedDailySeconds + elapsedInSession
-        val cooldownMs = interruptedCooldownSeconds(state, group) * 1000L
+        val reconciled = reconcileSessionForDayRollover(state, group, todayEpochDay, nowMs)
+        val elapsedInSession = (reconciled.initialSessionSeconds - reconciled.remainingSessionSeconds).coerceAtLeast(0L)
+        val flushedUsedDaily = reconciled.baseUsedDailySeconds + elapsedInSession
+        val flushedAppUsedDaily = reconciled.baseAppUsedDailySeconds + elapsedInSession
+        val cooldownMs = interruptedCooldownSeconds(reconciled, group) * 1000L
         val cooldownUntil = if (cooldownMs > 0L) nowMs + cooldownMs else 0L
 
-        val (usage, appUsage) = getEffectiveUsage(state.app.id, group, todayEpochDay, nowMs)
+        val (usage, appUsage) = getEffectiveUsage(reconciled.app.id, group, todayEpochDay, nowMs)
         store.saveUsageState(
             usage.copy(
                 usedDailySeconds = maxOf(usage.usedDailySeconds, flushedUsedDaily),

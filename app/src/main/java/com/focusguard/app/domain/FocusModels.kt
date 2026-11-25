@@ -88,7 +88,8 @@ data class FocusGroup(
      */
     fun effectiveDailyQuotaMinutes(currentEpochDay: Long): Int {
         if (!taperingEnabled || taperingStartEpochDay <= 0L) return dailyQuotaMinutes
-        val safeTarget = taperingTargetQuotaMinutes.coerceIn(sessionDurationMinutes, dailyQuotaMinutes)
+        val minTarget = minOf(sessionDurationMinutes, dailyQuotaMinutes)
+        val safeTarget = taperingTargetQuotaMinutes.coerceIn(minTarget, dailyQuotaMinutes)
         if (safeTarget >= dailyQuotaMinutes || currentEpochDay <= taperingStartEpochDay) {
             return dailyQuotaMinutes
         }
