@@ -27,7 +27,9 @@ import com.focusguard.app.ui.design.inputField
 import com.focusguard.app.ui.design.matchWrap
 import com.focusguard.app.ui.design.monogram
 import com.focusguard.app.ui.design.sectionHeader
-import com.focusguard.app.ui.design.themedCheckBox
+import com.focusguard.app.ui.design.RowAccessory
+import com.focusguard.app.ui.design.groupedCard
+import com.focusguard.app.ui.design.groupedRow
 import java.util.concurrent.Executors
 import com.focusguard.app.ui.design.hapticLight
 
@@ -137,7 +139,7 @@ class AppPickerSheet(
             if (filtered.isEmpty()) {
                 listContainer.addView(placeholder(context.getString(R.string.picker_empty)))
             } else {
-                for (app in filtered) listContainer.addView(appRow(app))
+                listContainer.addView(appSection(filtered))
             }
             return
         }
@@ -153,16 +155,25 @@ class AppPickerSheet(
                     context.getString(R.string.picker_section_selected, selectedSection.size)
                 )
             )
-            for (app in selectedSection) listContainer.addView(appRow(app))
+            listContainer.addView(appSection(selectedSection))
         }
         if (suggestedSection.isNotEmpty()) {
             listContainer.addView(sectionHeader(context, context.getString(R.string.picker_section_suggested)))
-            for (app in suggestedSection) listContainer.addView(appRow(app))
+            listContainer.addView(appSection(suggestedSection))
         }
         if (otherSection.isNotEmpty()) {
             listContainer.addView(sectionHeader(context, context.getString(R.string.picker_section_all)))
-            for (app in otherSection) listContainer.addView(appRow(app))
+            listContainer.addView(appSection(otherSection))
         }
+    }
+
+    private fun appSection(apps: List<TargetApp>): LinearLayout {
+        val card = groupedCard(context, bottomMarginDp = Space.S)
+        apps.forEachIndexed { index, app ->
+            val row = appRow(app, showDivider = index < apps.lastIndex)
+            card.addView(row)
+        }
+        return card
     }
 
     private fun loadingRow(): TextView = placeholder(context.getString(R.string.picker_loading))
@@ -177,74 +188,29 @@ class AppPickerSheet(
         setPadding(0, context.dp(Space.XXL), 0, context.dp(Space.XXL))
     }
 
-    private fun appRow(app: TargetApp): View {
-        val row = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = context.dp(56)
-            setPadding(context.dp(Space.XS), context.dp(Space.S), context.dp(Space.XS), context.dp(Space.S))
-            isClickable = true
-            isFocusable = true
-        }
-
-        row.addView(
-            monogram(context, app.displayName, app.brandColorHex, sizeDp = 34).apply {
-                layoutParams = (layoutParams as LinearLayout.LayoutParams).apply {
-                    marginEnd = context.dp(Space.M)
-                }
-            }
-        )
-
-        val textCol = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        textCol.addView(
-            Theme.text(
-                context,
-                app.displayName,
-                TypeScale.BODY_SP,
-                Palette.TEXT_PRIMARY,
-                Theme.WEIGHT_MEDIUM,
-                maxLines = 1
-            ).apply { ellipsize = TextUtils.TruncateAt.END }
-        )
-
+    private fun appRow(app: TargetApp, showDivider: Boolean): View {
         val otherGroup = otherGroupsByAppId[app.id]
         val subtitle = if (otherGroup != null) {
             context.getString(R.string.picker_moved_from, otherGroup.name)
         } else {
             app.packageNames.firstOrNull().orEmpty()
         }
-        textCol.addView(
-            Theme.text(
-                context,
-                subtitle,
-                TypeScale.CAPTION_SP,
-                if (otherGroup != null) Palette.WARN else Palette.TEXT_MUTED,
-                maxLines = 1
-            ).apply {
-                ellipsize = TextUtils.TruncateAt.END
-                setPadding(0, context.dp(2), 0, 0)
-            }
-        )
-        row.addView(textCol)
-
-        val checkBox = themedCheckBox(context, app.id in selectedIds)
-        row.addView(checkBox)
-
-        row.setOnClickListener { view ->
-            view.hapticLight()
+        return groupedRow(
+            context = context,
+            title = app.displayName,
+            subtitle = subtitle,
+            subtitleColor = if (otherGroup != null) Palette.WARN else Palette.TEXT_SECONDARY,
+            leadingView = monogram(context, app.displayName, app.brandColorHex, sizeDp = 34),
+            accessory = RowAccessory.Check(app.id in selectedIds),
+            showDivider = showDivider
+        ) {
             if (app.id in selectedIds) {
                 selectedIds.remove(app.id)
-                checkBox.isChecked = false
             } else {
                 selectedIds.add(app.id)
-                checkBox.isChecked = true
             }
             confirmButton.text = context.getString(R.string.picker_confirm, selectedIds.size)
-        }
-
-        return row
+            renderApps(searchInput.text?.toString().orEmpty())
+        }.view
     }
 }

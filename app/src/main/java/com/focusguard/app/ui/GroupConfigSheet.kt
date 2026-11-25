@@ -5,7 +5,6 @@ import android.graphics.PorterDuff
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
-import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
@@ -25,6 +24,8 @@ import com.focusguard.app.ui.design.Space
 import com.focusguard.app.ui.design.Theme
 import com.focusguard.app.ui.design.TypeScale
 import com.focusguard.app.ui.design.button
+import com.focusguard.app.ui.design.groupedCard
+import com.focusguard.app.ui.design.segmentedControl
 import com.focusguard.app.ui.design.dp
 import com.focusguard.app.ui.design.inputField
 import com.focusguard.app.ui.design.matchWrap
@@ -63,10 +64,10 @@ class GroupConfigSheet(
     private var quietHoursEndMin = group.quietHoursEndMinute
 
     private lateinit var nameInput: android.widget.EditText
-    private val presetButtons = ArrayList<Button>()
+    private lateinit var presetsHost: LinearLayout
+    private lateinit var quietStartHost: LinearLayout
+    private lateinit var quietEndHost: LinearLayout
     private val iconButtons = ArrayList<FrameLayout>()
-    private val quietStartButtons = ArrayList<Button>()
-    private val quietEndButtons = ArrayList<Button>()
     private lateinit var sessionSeekBar: SeekBar
     private lateinit var sessionValText: TextView
     private lateinit var quotaSeekBar: SeekBar
@@ -101,9 +102,15 @@ class GroupConfigSheet(
         body.addView(buildIconPicker())
 
         body.addView(label(R.string.group_config_presets))
-        body.addView(buildPresets())
+        presetsHost = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, context.dp(Space.L))
+        }
+        body.addView(presetsHost)
+        renderPresets()
 
         body.addView(section(R.string.group_config_rhythm))
+        val rhythmCard = groupedCard(context, bottomMarginDp = Space.L)
         val (_, pauseText, pauseRow) = buildSliderRow(
             context.getString(R.string.group_config_pause),
             mindfulPauseSec,
@@ -115,7 +122,7 @@ class GroupConfigSheet(
             updatePresetsHighlight()
         }
         pauseValText = pauseText
-        body.addView(pauseRow)
+        rhythmCard.addView(pauseRow)
 
         val (sBar, sText, sRow) = buildSliderRow(
             context.getString(R.string.group_config_session),
@@ -138,7 +145,7 @@ class GroupConfigSheet(
         }
         sessionSeekBar = sBar
         sessionValText = sText
-        body.addView(sRow)
+        rhythmCard.addView(sRow)
 
         val (_, cooldownText, cooldownRow) = buildSliderRow(
             context.getString(R.string.group_config_cooldown),
@@ -151,9 +158,11 @@ class GroupConfigSheet(
             updatePresetsHighlight()
         }
         cooldownValText = cooldownText
-        body.addView(cooldownRow)
+        rhythmCard.addView(cooldownRow)
+        body.addView(rhythmCard)
 
         body.addView(section(R.string.group_config_quota))
+        val quotaCard = groupedCard(context, bottomMarginDp = Space.L)
         val (qBar, qText, qRow) = buildSliderRow(
             label = "",
             initial = dailyQuotaMin,
@@ -180,26 +189,29 @@ class GroupConfigSheet(
         }
         quotaSeekBar = qBar
         quotaValText = qText
-        body.addView(qRow)
-        body.addView(
-            Theme.text(
+        quotaCard.addView(qRow)
+        quotaCard.addView(
+            Theme.bodyText(
                 context,
                 context.getString(R.string.group_config_quota_shared_hint),
                 TypeScale.CAPTION_SP,
-                Palette.TEXT_MUTED
+                Palette.TEXT_SECONDARY,
+                extraDp = 3
             ).apply {
-                setPadding(0, context.dp(Space.XS), 0, context.dp(Space.L))
+                setPadding(context.dp(Space.L), 0, context.dp(Space.L), context.dp(Space.L))
             }
         )
+        body.addView(quotaCard)
 
         body.addView(section(R.string.group_config_behavior))
-        body.addView(buildSwitchRow(R.string.group_config_progressive, progressivePause) {
+        val behaviorCard = groupedCard(context, bottomMarginDp = Space.L)
+        behaviorCard.addView(buildSwitchRow(R.string.group_config_progressive, progressivePause) {
             progressivePause = it
         })
-        body.addView(buildSwitchRow(R.string.group_config_shared, sharedQuota) {
+        behaviorCard.addView(buildSwitchRow(R.string.group_config_shared, sharedQuota, showDivider = true) {
             sharedQuota = it
         })
-        body.addView(buildSwitchRow(R.string.group_config_tapering, taperingEnabled) { enabled ->
+        behaviorCard.addView(buildSwitchRow(R.string.group_config_tapering, taperingEnabled, showDivider = true) { enabled ->
             taperingEnabled = enabled
             if (enabled && taperingStartEpochDay <= 0L) {
                 taperingStartEpochDay = SystemTimeProvider.currentEpochDay()
@@ -207,14 +219,15 @@ class GroupConfigSheet(
             taperingDetailContainer.visibility = if (enabled) View.VISIBLE else View.GONE
         })
         taperingDetailContainer = buildTaperingDetail()
-        body.addView(taperingDetailContainer)
+        behaviorCard.addView(taperingDetailContainer)
 
-        body.addView(buildSwitchRow(R.string.group_config_quiet_hours, quietHoursEnabled) { enabled ->
+        behaviorCard.addView(buildSwitchRow(R.string.group_config_quiet_hours, quietHoursEnabled, showDivider = true) { enabled ->
             quietHoursEnabled = enabled
             quietHoursDetailContainer.visibility = if (enabled) View.VISIBLE else View.GONE
         })
         quietHoursDetailContainer = buildQuietHoursDetail()
-        body.addView(quietHoursDetailContainer)
+        behaviorCard.addView(quietHoursDetailContainer)
+        body.addView(behaviorCard)
 
         setBodyView(body)
         updatePresetsHighlight()
@@ -224,11 +237,12 @@ class GroupConfigSheet(
 
     private fun label(resId: Int): TextView = Theme.text(
         context,
-        context.getString(resId).uppercase(),
-        TypeScale.OVERLINE_SP,
-        Palette.TEXT_MUTED,
-        Theme.WEIGHT_MEDIUM,
-        TypeScale.OVERLINE_TRACKING
+        context.getString(resId),
+        TypeScale.LABEL_SP,
+        Palette.TEXT_SECONDARY,
+        Theme.WEIGHT_SEMIBOLD,
+        TypeScale.LABEL_TRACKING,
+        maxLines = 1
     ).apply {
         setPadding(0, 0, 0, context.dp(Space.S))
     }
@@ -238,9 +252,18 @@ class GroupConfigSheet(
         context.getString(resId),
         TypeScale.TITLE_M_SP,
         Palette.TEXT_PRIMARY,
-        Theme.WEIGHT_MEDIUM
+        Theme.WEIGHT_SEMIBOLD,
+        TypeScale.TITLE_TRACKING
     ).apply {
         setPadding(0, context.dp(Space.M), 0, context.dp(Space.S))
+    }
+
+    private fun hairline(insetDp: Int = Space.L): View = View(context).apply {
+        setBackgroundColor(Palette.HAIRLINE)
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            Theme.hairlinePx()
+        ).apply { leftMargin = context.dp(insetDp) }
     }
 
     private fun buildIconPicker(): View {
@@ -301,40 +324,31 @@ class GroupConfigSheet(
         }
     }
 
-    private fun buildPresets(): View {
-        val row = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, 0, 0, context.dp(Space.M))
+    private fun renderPresets() {
+        if (!::presetsHost.isInitialized) return
+        presetsHost.removeAllViews()
+        val matched = FocusLimits.findMatchingPreset(
+            mindfulPauseSec,
+            sessionDurationMin,
+            cooldownMin,
+            dailyQuotaMin
+        )
+        val presets = FocusPreset.entries
+        val control = segmentedControl(
+            context,
+            presets.map { it.title },
+            presets.indexOf(matched)
+        ) { index ->
+            val preset = presets[index]
+            mindfulPauseSec = preset.mindfulPauseSeconds
+            sessionDurationMin = preset.sessionDurationMinutes
+            cooldownMin = preset.cooldownMinutes
+            dailyQuotaMin = preset.dailyQuotaMinutes
+            syncAll()
         }
-        for (preset in FocusPreset.entries) {
-            val presetButton = Button(context).apply {
-                text = preset.title
-                isAllCaps = false
-                includeFontPadding = false
-                minWidth = 0
-                minimumWidth = 0
-                minHeight = context.dp(40)
-                stateListAnimator = null
-                gravity = Gravity.CENTER
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, TypeScale.LABEL_SP)
-                typeface = Theme.font(context, Theme.WEIGHT_MEDIUM)
-                isEnabled = !isLocked
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    marginEnd = context.dp(Space.XS)
-                }
-                setOnClickListener { view ->
-                    view.hapticLight()
-                    mindfulPauseSec = preset.mindfulPauseSeconds
-                    sessionDurationMin = preset.sessionDurationMinutes
-                    cooldownMin = preset.cooldownMinutes
-                    dailyQuotaMin = preset.dailyQuotaMinutes
-                    syncAll()
-                }
-            }
-            presetButtons.add(presetButton)
-            row.addView(presetButton)
-        }
-        return row
+        for (index in 0 until control.childCount) control.getChildAt(index).isEnabled = !isLocked
+        if (isLocked) control.alpha = 0.5f
+        presetsHost.addView(control)
     }
 
     private fun buildSliderRow(
@@ -347,7 +361,12 @@ class GroupConfigSheet(
     ): Triple<SeekBar, TextView, View> {
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = matchWrap().apply { bottomMargin = context.dp(Space.M) }
+            setPadding(
+                context.dp(Space.L),
+                context.dp(Space.M),
+                context.dp(Space.L),
+                context.dp(Space.XS)
+            )
         }
         val top = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -355,7 +374,13 @@ class GroupConfigSheet(
         }
         if (showLabel) {
             top.addView(
-                Theme.text(context, label, TypeScale.LABEL_SP, Palette.TEXT_PRIMARY, Theme.WEIGHT_MEDIUM).apply {
+                Theme.text(
+                    context,
+                    label,
+                    TypeScale.TITLE_M_SP,
+                    Palette.TEXT_PRIMARY,
+                    maxLines = 1
+                ).apply {
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 }
             )
@@ -369,13 +394,12 @@ class GroupConfigSheet(
         val valueText = Theme.text(
             context,
             initialLabel,
-            TypeScale.LABEL_SP,
+            TypeScale.BODY_SP,
             Palette.ACCENT,
-            Theme.WEIGHT_MEDIUM
+            Theme.WEIGHT_SEMIBOLD,
+            maxLines = 1
         ).apply {
             fontFeatureSettings = "tnum"
-            background = Theme.box(Palette.ACCENT_SUBTLE, Radius.PILL)
-            setPadding(context.dp(10), context.dp(3), context.dp(10), context.dp(3))
         }
         top.addView(valueText)
         row.addView(top)
@@ -383,33 +407,53 @@ class GroupConfigSheet(
             onChange(value, valueText)
         }.apply {
             isEnabled = !isLocked
-            setPadding(0, context.dp(Space.S), 0, 0)
+            alpha = if (isLocked) 0.5f else 1f
+            setPadding(0, context.dp(Space.XS), 0, 0)
         }
         row.addView(seekBar)
         return Triple(seekBar, valueText, row)
     }
 
-    private fun buildSwitchRow(titleRes: Int, initial: Boolean, onToggle: (Boolean) -> Unit): View =
-        LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = context.dp(52)
-            addView(
-                Theme.text(
-                    context,
-                    context.getString(titleRes),
-                    TypeScale.BODY_SP,
-                    Palette.TEXT_SECONDARY
-                ).apply {
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                }
-            )
-            val switch = themedSwitch(context, initial).apply {
-                isEnabled = !isLocked
-                setOnCheckedChangeListener { _, checked -> onToggle(checked) }
+    private fun buildSwitchRow(
+        titleRes: Int,
+        initial: Boolean,
+        showDivider: Boolean = false,
+        onToggle: (Boolean) -> Unit
+    ): View = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        if (showDivider) addView(hairline())
+        addView(
+            LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = context.dp(52)
+                setPadding(
+                    context.dp(Space.L),
+                    context.dp(Space.S),
+                    context.dp(Space.L),
+                    context.dp(Space.S)
+                )
+                addView(
+                    Theme.text(
+                        context,
+                        context.getString(titleRes),
+                        TypeScale.TITLE_M_SP,
+                        Palette.TEXT_PRIMARY,
+                        maxLines = 2
+                    ).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    }
+                )
+                addView(
+                    themedSwitch(context, initial).apply {
+                        isEnabled = !isLocked
+                        alpha = if (isLocked) 0.5f else 1f
+                        setOnCheckedChangeListener { _, checked -> onToggle(checked) }
+                    }
+                )
             }
-            addView(switch)
-        }
+        )
+    }
 
     private fun syncSessionBar() {
         sessionSeekBar.progress = sessionDurationMin - FocusLimits.SESSION_MINUTES.first
@@ -443,7 +487,7 @@ class GroupConfigSheet(
     private fun buildTaperingDetail(): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         visibility = if (taperingEnabled) View.VISIBLE else View.GONE
-        setPadding(0, context.dp(Space.XS), 0, context.dp(Space.S))
+        setPadding(0, 0, 0, context.dp(Space.S))
 
         val (tBar, tText, tRow) = buildSliderRow(
             context.getString(R.string.group_config_tapering_target),
@@ -465,13 +509,14 @@ class GroupConfigSheet(
         taperingValText = tText
         addView(tRow)
         addView(
-            Theme.text(
+            Theme.bodyText(
                 context,
                 context.getString(R.string.group_config_tapering_hint),
                 TypeScale.CAPTION_SP,
-                Palette.TEXT_MUTED
+                Palette.TEXT_SECONDARY,
+                extraDp = 3
             ).apply {
-                setPadding(0, 0, 0, context.dp(Space.S))
+                setPadding(context.dp(Space.L), context.dp(Space.XS), context.dp(Space.L), context.dp(Space.M))
             }
         )
     }
@@ -479,110 +524,76 @@ class GroupConfigSheet(
     private fun buildQuietHoursDetail(): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         visibility = if (quietHoursEnabled) View.VISIBLE else View.GONE
-        setPadding(0, context.dp(Space.XS), 0, context.dp(Space.S))
+        setPadding(context.dp(Space.L), context.dp(Space.XS), context.dp(Space.L), context.dp(Space.L))
 
         addView(label(R.string.group_config_quiet_start))
-        addView(
-            buildTimePresetRow(FocusLimits.QUIET_START_PRESETS, quietStartButtons) { chosen ->
-                quietHoursStartMin = chosen
-                updateQuietHoursHighlights()
-            }
-        )
-
-        addView(label(R.string.group_config_quiet_end))
-        addView(
-            buildTimePresetRow(FocusLimits.QUIET_END_PRESETS, quietEndButtons) { chosen ->
-                quietHoursEndMin = chosen
-                updateQuietHoursHighlights()
-            }
-        )
+        quietStartHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        addView(quietStartHost)
+        renderQuietStart()
 
         addView(
-            Theme.text(
+            label(R.string.group_config_quiet_end).apply {
+                setPadding(0, context.dp(Space.M), 0, context.dp(Space.S))
+            }
+        )
+        quietEndHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        addView(quietEndHost)
+        renderQuietEnd()
+
+        addView(
+            Theme.bodyText(
                 context,
                 context.getString(R.string.group_config_quiet_hint),
                 TypeScale.CAPTION_SP,
-                Palette.TEXT_MUTED
+                Palette.TEXT_SECONDARY,
+                extraDp = 3
             ).apply {
-                setPadding(0, 0, 0, context.dp(Space.S))
+                setPadding(0, context.dp(Space.S), 0, 0)
             }
         )
     }
 
-    private fun buildTimePresetRow(
-        presets: List<Int>,
-        targetButtons: MutableList<Button>,
-        onSelect: (Int) -> Unit
-    ): View {
-        val row = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, 0, 0, context.dp(Space.M))
+    private fun renderQuietStart() {
+        if (!::quietStartHost.isInitialized) return
+        quietStartHost.removeAllViews()
+        val presets = FocusLimits.QUIET_START_PRESETS
+        val control = segmentedControl(
+            context,
+            presets.map { FocusLimits.formatMinuteOfDay(it) },
+            presets.indexOf(quietHoursStartMin)
+        ) { index ->
+            quietHoursStartMin = presets[index]
+            renderQuietStart()
         }
-        for (minute in presets) {
-            val btn = Button(context).apply {
-                text = FocusLimits.formatMinuteOfDay(minute)
-                isAllCaps = false
-                includeFontPadding = false
-                minWidth = 0
-                minimumWidth = 0
-                minHeight = context.dp(36)
-                stateListAnimator = null
-                gravity = Gravity.CENTER
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, TypeScale.CAPTION_SP)
-                typeface = Theme.font(context, Theme.WEIGHT_MEDIUM)
-                isEnabled = !isLocked
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    marginEnd = context.dp(Space.XS)
-                }
-                setOnClickListener { view ->
-                    view.hapticLight()
-                    onSelect(minute)
-                }
-            }
-            targetButtons.add(btn)
-            row.addView(btn)
+        for (index in 0 until control.childCount) control.getChildAt(index).isEnabled = !isLocked
+        if (isLocked) control.alpha = 0.5f
+        quietStartHost.addView(control)
+    }
+
+    private fun renderQuietEnd() {
+        if (!::quietEndHost.isInitialized) return
+        quietEndHost.removeAllViews()
+        val presets = FocusLimits.QUIET_END_PRESETS
+        val control = segmentedControl(
+            context,
+            presets.map { FocusLimits.formatMinuteOfDay(it) },
+            presets.indexOf(quietHoursEndMin)
+        ) { index ->
+            quietHoursEndMin = presets[index]
+            renderQuietEnd()
         }
-        return row
+        for (index in 0 until control.childCount) control.getChildAt(index).isEnabled = !isLocked
+        if (isLocked) control.alpha = 0.5f
+        quietEndHost.addView(control)
     }
 
     private fun updateQuietHoursHighlights() {
-        for ((index, minute) in FocusLimits.QUIET_START_PRESETS.withIndex()) {
-            val btn = quietStartButtons.getOrNull(index) ?: continue
-            val isSelected = minute == quietHoursStartMin
-            btn.setTextColor(if (isSelected) Palette.ACCENT else Palette.TEXT_SECONDARY)
-            btn.background = Theme.ripple(
-                if (isSelected) Palette.ACCENT_SUBTLE else Palette.ELEVATED,
-                Radius.SMALL
-            )
-        }
-        for ((index, minute) in FocusLimits.QUIET_END_PRESETS.withIndex()) {
-            val btn = quietEndButtons.getOrNull(index) ?: continue
-            val isSelected = minute == quietHoursEndMin
-            btn.setTextColor(if (isSelected) Palette.ACCENT else Palette.TEXT_SECONDARY)
-            btn.background = Theme.ripple(
-                if (isSelected) Palette.ACCENT_SUBTLE else Palette.ELEVATED,
-                Radius.SMALL
-            )
-        }
+        renderQuietStart()
+        renderQuietEnd()
     }
 
     private fun updatePresetsHighlight() {
-        val matched = FocusLimits.findMatchingPreset(
-            mindfulPauseSec,
-            sessionDurationMin,
-            cooldownMin,
-            dailyQuotaMin
-        )
-        for ((index, preset) in FocusPreset.entries.withIndex()) {
-            val isMatched = matched == preset
-            presetButtons[index].setTextColor(
-                if (isMatched) Palette.ACCENT else Palette.TEXT_SECONDARY
-            )
-            presetButtons[index].background = Theme.ripple(
-                if (isMatched) Palette.ACCENT_SUBTLE else Palette.ELEVATED,
-                Radius.SMALL
-            )
-        }
+        renderPresets()
     }
 
     private fun buildFooter() {

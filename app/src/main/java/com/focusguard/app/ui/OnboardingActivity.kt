@@ -2,16 +2,13 @@ package com.focusguard.app.ui
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.PorterDuff
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Toast
 import com.focusguard.app.R
 import com.focusguard.app.data.FocusPreferencesStore
 import com.focusguard.app.data.FocusRuntime
@@ -31,7 +28,9 @@ import com.focusguard.app.ui.design.button
 import com.focusguard.app.ui.design.dp
 import com.focusguard.app.ui.design.matchWrap
 import com.focusguard.app.ui.design.monogram
-import com.focusguard.app.ui.design.themedCheckBox
+import com.focusguard.app.ui.design.RowAccessory
+import com.focusguard.app.ui.design.groupedCard
+import com.focusguard.app.ui.design.groupedRow
 import com.focusguard.app.ui.design.hapticLight
 
 /**
@@ -134,25 +133,29 @@ class OnboardingActivity : Activity() {
 
     private fun renderProgress() {
         progressRow.removeAllViews()
+        progressRow.gravity = Gravity.CENTER_VERTICAL
         for (index in 0 until TOTAL_STEPS) {
-            val segment = View(this).apply {
-                layoutParams = LinearLayout.LayoutParams(0, dp(3), 1f).apply {
-                    marginEnd = dp(if (index == TOTAL_STEPS - 1) 0 else Space.XS)
+            val active = index == step
+            progressRow.addView(View(this).apply {
+                val size = dp(if (active) Space.S else Space.XS + 2)
+                layoutParams = LinearLayout.LayoutParams(size, size).apply {
+                    marginEnd = dp(if (index == TOTAL_STEPS - 1) 0 else Space.S)
                 }
                 background = Theme.box(
-                    if (index <= step) Palette.ACCENT else Palette.ELEVATED,
+                    if (active) Palette.ACCENT else Palette.ELEVATED,
                     Radius.PILL
                 )
-            }
-            progressRow.addView(segment)
+            })
         }
         progressRow.addView(
             Theme.text(
                 this,
                 getString(R.string.onboarding_step, step + 1, TOTAL_STEPS),
                 TypeScale.CAPTION_SP,
-                Palette.TEXT_MUTED
+                Palette.TEXT_SECONDARY,
+                Theme.WEIGHT_MEDIUM
             ).apply {
+                fontFeatureSettings = "tnum"
                 setPadding(dp(Space.M), 0, 0, 0)
             }
         )
@@ -171,7 +174,11 @@ class OnboardingActivity : Activity() {
             onActivate = { openAccessibilitySettings() },
             onTest = {
                 if (!FocusAccessibilityService.showBarrierPreview()) {
-                    Toast.makeText(this, R.string.service_test_unavailable, Toast.LENGTH_SHORT).show()
+                    IosAlert.notice(
+                        this,
+                        getString(R.string.onboarding_activate_title),
+                        getString(R.string.service_test_unavailable)
+                    ).show()
                 }
             }
         ).apply {
@@ -203,42 +210,35 @@ class OnboardingActivity : Activity() {
         }
         content.addView(counter)
 
-        for (app in SocialAppCatalog.SUPPORTED_APPS) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dp(56)
-                isClickable = true
-                isFocusable = true
-                layoutParams = matchWrap()
+        val appsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(appsContainer)
+
+        fun renderApps() {
+            appsContainer.removeAllViews()
+            counter.text = getString(R.string.onboarding_apps_selected, selectedAppIds.size)
+            val card = groupedCard(this)
+            val apps = SocialAppCatalog.SUPPORTED_APPS
+            apps.forEachIndexed { index, app ->
+                card.addView(
+                    groupedRow(
+                        context = this,
+                        title = app.displayName,
+                        leadingView = monogram(this, app.displayName, app.brandColorHex, sizeDp = 34),
+                        accessory = RowAccessory.Check(app.id in selectedAppIds),
+                        showDivider = index < apps.lastIndex
+                    ) {
+                        if (selectedAppIds.contains(app.id)) {
+                            selectedAppIds.remove(app.id)
+                        } else {
+                            selectedAppIds.add(app.id)
+                        }
+                        renderApps()
+                    }.view
+                )
             }
-            row.addView(
-                monogram(this, app.displayName, app.brandColorHex, sizeDp = 34).apply {
-                    layoutParams = (layoutParams as LinearLayout.LayoutParams).apply {
-                        marginEnd = dp(Space.M)
-                    }
-                }
-            )
-            row.addView(
-                Theme.text(this, app.displayName, TypeScale.BODY_SP, Palette.TEXT_PRIMARY).apply {
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                }
-            )
-            val check = themedCheckBox(this, app.id in selectedAppIds)
-            row.addView(check)
-            row.setOnClickListener { view ->
-                view.hapticLight()
-                if (selectedAppIds.contains(app.id)) {
-                    selectedAppIds.remove(app.id)
-                    check.isChecked = false
-                } else {
-                    selectedAppIds.add(app.id)
-                    check.isChecked = true
-                }
-                counter.text = getString(R.string.onboarding_apps_selected, selectedAppIds.size)
-            }
-            content.addView(row)
+            appsContainer.addView(card)
         }
+        renderApps()
 
         footer.addView(
             button(this, getString(R.string.onboarding_next), ButtonStyle.PRIMARY) {
@@ -261,66 +261,23 @@ class OnboardingActivity : Activity() {
         addTitle(getString(R.string.onboarding_rhythm_title))
         addBody(getString(R.string.onboarding_rhythm_body))
 
-        for (preset in FocusPreset.entries) {
-            val selected = preset == selectedPreset
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                background = Theme.cardRipple(
-                    this@OnboardingActivity,
-                    if (selected) Palette.ACCENT_SUBTLE else Palette.SURFACE,
-                    Radius.CARD,
-                    if (selected) Palette.ACCENT else Palette.CARD_BORDER
-                )
-                val pad = dp(Space.L)
-                setPadding(pad, pad, pad, pad)
-                isClickable = true
-                isFocusable = true
-                Theme.attachSpringPress(this, scaleDown = 0.98f)
-                layoutParams = matchWrap().apply { bottomMargin = dp(Space.S) }
-                setOnClickListener { view ->
-                    view.hapticLight()
+        val presets = FocusPreset.entries
+        val card = groupedCard(this)
+        presets.forEachIndexed { index, preset ->
+            card.addView(
+                groupedRow(
+                    context = this,
+                    title = preset.title,
+                    subtitle = preset.description,
+                    accessory = RowAccessory.Radio(preset == selectedPreset),
+                    showDivider = index < presets.lastIndex
+                ) {
                     selectedPreset = preset
                     renderStep()
-                }
-            }
-            val titleRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            titleRow.addView(
-                Theme.text(
-                    this,
-                    preset.title,
-                    TypeScale.TITLE_M_SP,
-                    if (selected) Palette.ACCENT else Palette.TEXT_PRIMARY,
-                    Theme.WEIGHT_MEDIUM
-                ).apply {
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                }
+                }.view
             )
-            if (selected) {
-                titleRow.addView(
-                    ImageView(this).apply {
-                        setImageResource(R.drawable.ic_check)
-                        setColorFilter(Palette.ACCENT, PorterDuff.Mode.SRC_IN)
-                        scaleType = ImageView.ScaleType.CENTER_INSIDE
-                        layoutParams = LinearLayout.LayoutParams(dp(18), dp(18))
-                    }
-                )
-            }
-            card.addView(titleRow)
-            card.addView(
-                Theme.text(
-                    this,
-                    preset.description,
-                    TypeScale.CAPTION_SP,
-                    Palette.TEXT_MUTED
-                ).apply {
-                    setPadding(0, dp(Space.XS), 0, 0)
-                }
-            )
-            content.addView(card)
         }
+        content.addView(card, matchWrap().apply { topMargin = dp(Space.S) })
 
         footer.addView(
             button(this, getString(R.string.onboarding_finish), ButtonStyle.PRIMARY) {
@@ -389,7 +346,11 @@ class OnboardingActivity : Activity() {
         }.recoverCatching {
             startActivity(Intent(Settings.ACTION_SETTINGS))
         }.onFailure {
-            Toast.makeText(this, R.string.service_test_unavailable, Toast.LENGTH_SHORT).show()
+            IosAlert.notice(
+                this,
+                null,
+                getString(R.string.service_test_unavailable)
+            ).show()
         }
     }
 

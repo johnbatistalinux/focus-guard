@@ -5,15 +5,14 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import com.focusguard.app.R
 import com.focusguard.app.domain.FocusGroup
-import com.focusguard.app.ui.design.ButtonStyle
 import com.focusguard.app.ui.design.Palette
 import com.focusguard.app.ui.design.applyLineSpacing
 import com.focusguard.app.ui.design.Space
 import com.focusguard.app.ui.design.Theme
 import com.focusguard.app.ui.design.TypeScale
-import com.focusguard.app.ui.design.button
 import com.focusguard.app.ui.design.dp
-import com.focusguard.app.ui.design.matchWrap
+import com.focusguard.app.ui.design.groupedCard
+import com.focusguard.app.ui.design.groupedRow
 import com.focusguard.app.ui.presenter.TodayState
 
 /**
@@ -40,7 +39,7 @@ class GroupsScreen(
 
         content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(context.dp(Space.XL), context.dp(Space.L), context.dp(Space.XL), context.dp(Space.HUGE))
+            setPadding(context.dp(Space.L), context.dp(Space.L), context.dp(Space.L), context.dp(Space.HUGE))
         }
         Theme.applyInsets(content, applyTop = true, applyBottom = false)
 
@@ -68,10 +67,16 @@ class GroupsScreen(
         content.addView(cardsContainer)
 
         content.addView(
-            button(context, context.getString(R.string.groups_new), ButtonStyle.SECONDARY) {
-                onNewGroup()
-            }.apply {
-                layoutParams = matchWrap().apply { topMargin = context.dp(Space.S) }
+            groupedCard(context).apply {
+                addView(
+                    groupedRow(
+                        context = context,
+                        title = context.getString(R.string.groups_new),
+                        titleColor = Palette.ACCENT,
+                        showDivider = false
+                    ) { onNewGroup() }.view
+                )
+                (layoutParams as LinearLayout.LayoutParams).topMargin = context.dp(Space.S)
             }
         )
 

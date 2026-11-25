@@ -364,6 +364,7 @@ sealed class RowAccessory {
     object None : RowAccessory()
     object Chevron : RowAccessory()
     data class Check(val checked: Boolean) : RowAccessory()
+    data class Radio(val selected: Boolean) : RowAccessory()
     data class Switch(val checked: Boolean, val onChange: (Boolean) -> Unit) : RowAccessory()
     data class Value(val text: CharSequence) : RowAccessory()
 }
@@ -379,6 +380,13 @@ fun groupedCard(context: Context, bottomMarginDp: Int = 0): LinearLayout = Linea
     layoutParams = matchWrap(if (bottomMarginDp > 0) context.dp(bottomMarginDp) else 0)
 }
 
+/** A grouped row plus the text handles callers need to re-bind dynamic state. */
+class GroupedRow internal constructor(
+    val view: LinearLayout,
+    val titleView: TextView,
+    val subtitleView: TextView?
+)
+
 /**
  * iOS inset-grouped list row. Returns a vertical wrapper holding the row content and
  * its leading-inset hairline separator; set [showDivider] to false on the last row.
@@ -387,12 +395,16 @@ fun groupedRow(
     context: Context,
     title: CharSequence,
     subtitle: CharSequence? = null,
+    subtitleColor: Int = Palette.TEXT_SECONDARY,
     iconRes: Int? = null,
+    iconTint: Int = Palette.TEXT_SECONDARY,
+    iconBadge: Int? = null,
+    leadingView: View? = null,
     accessory: RowAccessory = RowAccessory.None,
     titleColor: Int = Palette.TEXT_PRIMARY,
     showDivider: Boolean = true,
     onClick: (() -> Unit)? = null
-): LinearLayout {
+): GroupedRow {
     val padH = context.dp(Space.L)
     val content = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -403,47 +415,74 @@ fun groupedRow(
         isFocusable = onClick != null
     }
 
-    if (iconRes != null) {
-        content.addView(ImageView(context).apply {
-            setImageResource(iconRes)
-            setColorFilter(Palette.TEXT_SECONDARY, PorterDuff.Mode.SRC_IN)
-            scaleType = ImageView.ScaleType.CENTER_INSIDE
-            layoutParams = LinearLayout.LayoutParams(context.dp(24), context.dp(24)).apply {
-                rightMargin = context.dp(Space.M)
-            }
-            contentDescription = null
-        })
+    if (leadingView != null) {
+        content.addView(leadingView, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { rightMargin = context.dp(Space.M) })
+    } else if (iconRes != null) {
+        val badge = iconBadge
+        if (badge != null) {
+            content.addView(FrameLayout(context).apply {
+                val size = context.dp(29)
+                layoutParams = LinearLayout.LayoutParams(size, size).apply {
+                    rightMargin = context.dp(Space.M)
+                }
+                background = Theme.box(badge, Radius.SEGMENT, context.resources.displayMetrics.density)
+                addView(ImageView(context).apply {
+                    setImageResource(iconRes)
+                    setColorFilter(iconTint, PorterDuff.Mode.SRC_IN)
+                    scaleType = ImageView.ScaleType.CENTER_INSIDE
+                    val inset = context.dp(6)
+                    setPadding(inset, inset, inset, inset)
+                    contentDescription = null
+                    layoutParams = FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT
+                    )
+                })
+            })
+        } else {
+            content.addView(ImageView(context).apply {
+                setImageResource(iconRes)
+                setColorFilter(iconTint, PorterDuff.Mode.SRC_IN)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                layoutParams = LinearLayout.LayoutParams(context.dp(24), context.dp(24)).apply {
+                    rightMargin = context.dp(Space.M)
+                }
+                contentDescription = null
+            })
+        }
     }
 
     val textColumn = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
     }
-    textColumn.addView(
+    val titleView = Theme.text(
+        context,
+        title,
+        TypeScale.TITLE_M_SP,
+        titleColor,
+        Theme.WEIGHT_REGULAR,
+        TypeScale.TITLE_TRACKING,
+        maxLines = 2
+    ).apply { ellipsize = TextUtils.TruncateAt.END }
+    textColumn.addView(titleView)
+    val subtitleView = if (!subtitle.isNullOrBlank()) {
         Theme.text(
             context,
-            title,
-            TypeScale.TITLE_M_SP,
-            titleColor,
-            Theme.WEIGHT_REGULAR,
-            TypeScale.TITLE_TRACKING,
-            maxLines = 2
-        ).apply { ellipsize = TextUtils.TruncateAt.END }
-    )
-    if (!subtitle.isNullOrBlank()) {
-        textColumn.addView(
-            Theme.text(
-                context,
-                subtitle,
-                TypeScale.LABEL_SP,
-                Palette.TEXT_SECONDARY,
-                letterSpacing = TypeScale.LABEL_TRACKING,
-                maxLines = 3
-            ).apply {
-                setPadding(0, context.dp(2), 0, 0)
-                ellipsize = TextUtils.TruncateAt.END
-            }
-        )
+            subtitle,
+            TypeScale.LABEL_SP,
+            subtitleColor,
+            letterSpacing = TypeScale.LABEL_TRACKING,
+            maxLines = 3
+        ).apply {
+            setPadding(0, context.dp(2), 0, 0)
+            ellipsize = TextUtils.TruncateAt.END
+        }.also { textColumn.addView(it) }
+    } else {
+        null
     }
     content.addView(textColumn)
 
@@ -458,6 +497,9 @@ fun groupedRow(
             contentDescription = null
         })
         is RowAccessory.Check -> content.addView(selectionCircle(context, accessory.checked).apply {
+            (layoutParams as LinearLayout.LayoutParams).leftMargin = context.dp(Space.M)
+        })
+        is RowAccessory.Radio -> content.addView(radioCircle(context, accessory.selected).apply {
             (layoutParams as LinearLayout.LayoutParams).leftMargin = context.dp(Space.M)
         })
         is RowAccessory.Switch -> content.addView(
@@ -488,7 +530,7 @@ fun groupedRow(
         if (accessory !is RowAccessory.Switch) Theme.attachHighlight(content)
     }
 
-    return LinearLayout(context).apply {
+    val wrapper = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         layoutParams = matchWrap()
         addView(
@@ -499,7 +541,11 @@ fun groupedRow(
             )
         )
         if (showDivider) {
-            val dividerInsetDp = if (iconRes != null) Space.L + 24 + Space.M else Space.L
+            val dividerInsetDp = when {
+                iconRes != null -> Space.L + 24 + Space.M
+                leadingView != null -> Space.L + 34 + Space.M
+                else -> Space.L
+            }
             addView(View(context).apply {
                 setBackgroundColor(Palette.HAIRLINE)
                 layoutParams = LinearLayout.LayoutParams(
@@ -511,6 +557,7 @@ fun groupedRow(
             })
         }
     }
+    return GroupedRow(wrapper, titleView, subtitleView)
 }
 
 /** iOS multi-select indicator: empty ring when off, filled accent circle with a check when on. */

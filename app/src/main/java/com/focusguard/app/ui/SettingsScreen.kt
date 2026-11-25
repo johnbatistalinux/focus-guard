@@ -3,20 +3,20 @@ package com.focusguard.app.ui
 import android.content.Context
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
 import com.focusguard.app.R
 import com.focusguard.app.data.SystemTimeProvider
+import com.focusguard.app.ui.design.GroupedRow
 import com.focusguard.app.ui.design.Palette
-import com.focusguard.app.ui.design.applyLineSpacing
-import com.focusguard.app.ui.design.Radius
+import com.focusguard.app.ui.design.RowAccessory
 import com.focusguard.app.ui.design.Space
 import com.focusguard.app.ui.design.Theme
 import com.focusguard.app.ui.design.TypeScale
 import com.focusguard.app.ui.design.dp
+import com.focusguard.app.ui.design.groupedCard
+import com.focusguard.app.ui.design.groupedRow
 import com.focusguard.app.ui.design.matchWrap
 import com.focusguard.app.ui.design.sectionHeader
 import com.focusguard.app.ui.presenter.SettingsState
-import com.focusguard.app.ui.design.hapticLight
 
 /**
  * "Ajustes" tab: service activation with a testable barrier preview, the anchor
@@ -36,11 +36,9 @@ class SettingsScreen(
     private val content: LinearLayout
     private val serviceCard: ServiceStatusCard
     private val anchorCard: AnchorHabitCardView
-    private val commitmentRow: LinearLayout
-    private val commitmentTitleView: TextView
-    private val commitmentBodyView: TextView
-    private val resetTodayRow: LinearLayout
-    private val resetAllRow: LinearLayout
+    private val commitmentRow: GroupedRow
+    private val resetTodayRow: GroupedRow
+    private val resetAllRow: GroupedRow
     private var isLockedNow: Boolean = false
 
     init {
@@ -50,7 +48,7 @@ class SettingsScreen(
 
         content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(context.dp(Space.XL), context.dp(Space.L), context.dp(Space.XL), context.dp(Space.HUGE))
+            setPadding(context.dp(Space.L), context.dp(Space.L), context.dp(Space.L), context.dp(Space.HUGE))
         }
         Theme.applyInsets(content, applyTop = true, applyBottom = false)
 
@@ -70,7 +68,7 @@ class SettingsScreen(
             onActivate = onOpenAccessibilitySettings,
             onTest = onTestBarrier
         ).apply {
-            layoutParams = matchWrap().apply { bottomMargin = context.dp(Space.M) }
+            layoutParams = matchWrap().apply { bottomMargin = context.dp(Space.XL) }
         }
         content.addView(serviceCard)
 
@@ -78,7 +76,7 @@ class SettingsScreen(
         anchorCard = AnchorHabitCardView(context) {
             if (isLockedNow) onLockedAttempt() else onChangeAnchorHabit()
         }.apply {
-            layoutParams = matchWrap().apply { bottomMargin = context.dp(Space.M) }
+            layoutParams = matchWrap().apply { bottomMargin = context.dp(Space.S) }
         }
         content.addView(anchorCard)
         content.addView(
@@ -86,79 +84,99 @@ class SettingsScreen(
                 context,
                 context.getString(R.string.settings_habit_body),
                 TypeScale.CAPTION_SP,
-                Palette.TEXT_MUTED
+                Palette.TEXT_SECONDARY
             ).apply {
-                setPadding(0, 0, 0, context.dp(Space.S))
+                setPadding(context.dp(Space.XS), 0, context.dp(Space.XS), context.dp(Space.XL))
             }
         )
 
         content.addView(sectionHeader(context, context.getString(R.string.settings_commitment_title)))
-        commitmentRow = actionRow(
-            context.getString(R.string.settings_commitment_unlocked_title),
-            context.getString(R.string.settings_commitment_unlocked_body)
+        val commitmentCard = groupedCard(context, bottomMarginDp = Space.XL)
+        commitmentRow = groupedRow(
+            context = context,
+            title = context.getString(R.string.settings_commitment_unlocked_title),
+            subtitle = context.getString(R.string.settings_commitment_unlocked_body),
+            iconRes = R.drawable.ic_lock,
+            iconTint = Palette.ACCENT,
+            iconBadge = Palette.ACCENT_SUBTLE,
+            accessory = RowAccessory.Chevron,
+            showDivider = false
         ) {
             if (isLockedNow) onLockedAttempt() else onOpenCommitmentLock()
         }
-        commitmentTitleView = commitmentRow.getChildAt(0) as TextView
-        commitmentBodyView = commitmentRow.getChildAt(1) as TextView
-        content.addView(commitmentRow)
+        commitmentCard.addView(commitmentRow.view)
+        content.addView(commitmentCard)
 
         content.addView(sectionHeader(context, context.getString(R.string.settings_data_title)))
-        resetTodayRow = actionRow(
-            context.getString(R.string.settings_reset_today),
-            context.getString(R.string.settings_reset_today_body)
+        val dataCard = groupedCard(context, bottomMarginDp = Space.XL)
+        resetTodayRow = groupedRow(
+            context = context,
+            title = context.getString(R.string.settings_reset_today),
+            subtitle = context.getString(R.string.settings_reset_today_body),
+            iconRes = R.drawable.ic_today,
+            iconTint = Palette.ACCENT,
+            iconBadge = Palette.ACCENT_SUBTLE,
+            accessory = RowAccessory.Chevron,
+            showDivider = true
         ) {
             if (isLockedNow) onLockedAttempt() else onResetToday()
         }
-        content.addView(resetTodayRow)
-        resetAllRow = actionRow(
-            context.getString(R.string.settings_reset_all),
-            context.getString(R.string.settings_reset_all_body),
-            danger = true
+        resetAllRow = groupedRow(
+            context = context,
+            title = context.getString(R.string.settings_reset_all),
+            subtitle = context.getString(R.string.settings_reset_all_body),
+            iconRes = R.drawable.ic_leaf,
+            iconTint = Palette.DANGER,
+            iconBadge = Palette.DANGER_SUBTLE,
+            accessory = RowAccessory.Chevron,
+            titleColor = Palette.DANGER,
+            showDivider = false
         ) {
             if (isLockedNow) onLockedAttempt() else onResetAll()
         }
-        content.addView(resetAllRow)
+        dataCard.addView(resetTodayRow.view)
+        dataCard.addView(resetAllRow.view)
+        content.addView(dataCard)
 
         content.addView(sectionHeader(context, context.getString(R.string.settings_about_title)))
-        val aboutCard = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            background = Theme.cardBox(context)
-            val pad = context.dp(Space.L)
-            setPadding(pad, pad, pad, pad)
-            layoutParams = matchWrap()
-        }
+        val aboutCard = groupedCard(context)
         aboutCard.addView(
-            Theme.text(
-                context,
-                context.getString(R.string.settings_about_body),
-                TypeScale.BODY_SP,
-                Palette.TEXT_SECONDARY
-            ).apply {
-                applyLineSpacing(3)
-            }
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(context.dp(Space.L), context.dp(Space.L), context.dp(Space.L), context.dp(Space.L))
+                addView(
+                    Theme.bodyText(
+                        context,
+                        context.getString(R.string.settings_about_body),
+                        TypeScale.BODY_SP,
+                        Palette.TEXT_SECONDARY,
+                        extraDp = 3
+                    )
+                )
+                addView(
+                    Theme.bodyText(
+                        context,
+                        context.getString(R.string.settings_privacy),
+                        TypeScale.CAPTION_SP,
+                        Palette.TEXT_SECONDARY,
+                        extraDp = 3
+                    ).apply {
+                        setPadding(0, context.dp(Space.S), 0, 0)
+                    }
+                )
+            },
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         )
         aboutCard.addView(
-            Theme.text(
-                context,
-                context.getString(R.string.settings_privacy),
-                TypeScale.CAPTION_SP,
-                Palette.TEXT_MUTED
-            ).apply {
-                setPadding(0, context.dp(Space.S), 0, 0)
-                applyLineSpacing(3)
-            }
-        )
-        aboutCard.addView(
-            Theme.text(
-                context,
-                context.getString(R.string.settings_version, appVersionName()),
-                TypeScale.CAPTION_SP,
-                Palette.TEXT_MUTED,
-                Theme.WEIGHT_MEDIUM
-            ).apply {
-                setPadding(0, context.dp(Space.M), 0, 0)
-            }
+            groupedRow(
+                context = context,
+                title = context.getString(R.string.settings_version_label),
+                accessory = RowAccessory.Value(appVersionName()),
+                showDivider = false
+            ).view
         )
         content.addView(aboutCard)
 
@@ -173,60 +191,20 @@ class SettingsScreen(
         val today = SystemTimeProvider.currentEpochDay()
         val remainingCommitmentDays = (state.config.commitmentLockUntilEpochDay - today).coerceAtLeast(0L)
         if (remainingCommitmentDays > 0L) {
-            commitmentTitleView.text = context.getString(
+            commitmentRow.titleView.text = context.getString(
                 R.string.settings_commitment_locked_title,
                 remainingCommitmentDays.toInt()
             )
-            commitmentTitleView.setTextColor(Palette.SAGE)
-            commitmentBodyView.text = context.getString(R.string.settings_commitment_locked_body)
+            commitmentRow.titleView.setTextColor(Palette.SAGE)
+            commitmentRow.subtitleView?.text = context.getString(R.string.settings_commitment_locked_body)
         } else {
-            commitmentTitleView.text = context.getString(R.string.settings_commitment_unlocked_title)
-            commitmentTitleView.setTextColor(Palette.TEXT_PRIMARY)
-            commitmentBodyView.text = context.getString(R.string.settings_commitment_unlocked_body)
+            commitmentRow.titleView.text = context.getString(R.string.settings_commitment_unlocked_title)
+            commitmentRow.titleView.setTextColor(Palette.TEXT_PRIMARY)
+            commitmentRow.subtitleView?.text = context.getString(R.string.settings_commitment_unlocked_body)
         }
-        commitmentRow.alpha = if (isLockedNow && remainingCommitmentDays <= 0L) 0.5f else 1f
-        resetTodayRow.alpha = if (isLockedNow) 0.5f else 1f
-        resetAllRow.alpha = if (isLockedNow) 0.5f else 1f
-    }
-
-    private fun actionRow(
-        title: String,
-        body: String,
-        danger: Boolean = false,
-        onClick: () -> Unit
-    ): LinearLayout = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        background = Theme.cardRipple(context, Palette.SURFACE, Radius.CARD)
-        val pad = context.dp(Space.L)
-        setPadding(pad, pad, pad, pad)
-        isClickable = true
-        isFocusable = true
-        Theme.attachSpringPress(this, scaleDown = 0.98f)
-        layoutParams = matchWrap().apply { bottomMargin = context.dp(Space.S) }
-        addView(
-            Theme.text(
-                context,
-                title,
-                TypeScale.BODY_SP,
-                if (danger) Palette.DANGER else Palette.TEXT_PRIMARY,
-                Theme.WEIGHT_MEDIUM
-            )
-        )
-        addView(
-            Theme.text(
-                context,
-                body,
-                TypeScale.CAPTION_SP,
-                Palette.TEXT_MUTED
-            ).apply {
-                setPadding(0, context.dp(2), 0, 0)
-                applyLineSpacing(2)
-            }
-        )
-        setOnClickListener { view ->
-            view.hapticLight()
-            onClick()
-        }
+        commitmentRow.view.alpha = if (isLockedNow && remainingCommitmentDays <= 0L) 0.5f else 1f
+        resetTodayRow.view.alpha = if (isLockedNow) 0.5f else 1f
+        resetAllRow.view.alpha = if (isLockedNow) 0.5f else 1f
     }
 
     private fun appVersionName(): String = runCatching {

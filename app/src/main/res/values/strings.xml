@@ -144,6 +144,7 @@
     <string name="settings_about_title">Sobre</string>
     <string name="settings_about_body">Sem internet, sem anúncios, sem telemetria. Seus dados nunca saem do aparelho.</string>
     <string name="settings_version">Versão %1$s</string>
+    <string name="settings_version_label">Versão</string>
     <string name="settings_privacy">Privacidade por arquitetura: o app não declara a permissão de internet.</string>
     <string name="reset_today_title">Resetar o dia?</string>
     <string name="reset_today_body">O uso e as conquistas de hoje voltam a zero. A espera ativa também é encerrada.</string>

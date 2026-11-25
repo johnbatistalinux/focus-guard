@@ -12,7 +12,6 @@ import android.widget.TextView
 import com.focusguard.app.R
 import com.focusguard.app.domain.FocusLimits
 import com.focusguard.app.domain.FocusGroup
-import com.focusguard.app.ui.design.ButtonStyle
 import com.focusguard.app.ui.design.Motion
 import com.focusguard.app.ui.design.Palette
 import com.focusguard.app.ui.design.QuotaBarView
@@ -20,8 +19,9 @@ import com.focusguard.app.ui.design.Radius
 import com.focusguard.app.ui.design.Space
 import com.focusguard.app.ui.design.Theme
 import com.focusguard.app.ui.design.TypeScale
-import com.focusguard.app.ui.design.button
 import com.focusguard.app.ui.design.dp
+import com.focusguard.app.ui.design.RowAccessory
+import com.focusguard.app.ui.design.groupedRow
 import com.focusguard.app.ui.design.matchWrap
 import com.focusguard.app.ui.design.monogram
 import com.focusguard.app.ui.design.statusChip
@@ -54,8 +54,8 @@ class GroupCardView(
     private val chevron: ImageView
     private val expandedContainer: LinearLayout
     private val appsContainer: LinearLayout
-    private val editButton: android.widget.Button
-    private val appsButton: android.widget.Button
+    private val editRow: LinearLayout
+    private val appsRow: LinearLayout
 
     private var isExpanded: Boolean = false
     private var isLocked: Boolean = false
@@ -167,7 +167,7 @@ class GroupCardView(
         }
         chevron = ImageView(context).apply {
             setImageResource(R.drawable.ic_chevron_down)
-            setColorFilter(Palette.ACCENT, PorterDuff.Mode.SRC_IN)
+            setColorFilter(Palette.TEXT_SECONDARY, PorterDuff.Mode.SRC_IN)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             layoutParams = LinearLayout.LayoutParams(context.dp(18), context.dp(18))
         }
@@ -184,25 +184,36 @@ class GroupCardView(
         expandedContainer.addView(appsContainer)
 
         val actions = LinearLayout(context).apply {
-            orientation = HORIZONTAL
+            orientation = LinearLayout.VERTICAL
             setPadding(0, context.dp(Space.S), 0, 0)
         }
-        editButton = button(context, context.getString(R.string.group_edit), ButtonStyle.SECONDARY) {
+        actions.addView(View(context).apply {
+            setBackgroundColor(Palette.HAIRLINE)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                Theme.hairlinePx()
+            )
+        })
+        val editRowModel = groupedRow(
+            context = context,
+            title = context.getString(R.string.group_edit),
+            accessory = RowAccessory.Chevron,
+            showDivider = true
+        ) {
             if (isLocked) onLockedActionAttempt() else onEditClicked()
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = context.dp(Space.XS)
-            }
         }
-        appsButton = button(context, context.getString(R.string.group_manage_apps), ButtonStyle.GHOST) {
+        val appsRowModel = groupedRow(
+            context = context,
+            title = context.getString(R.string.group_manage_apps),
+            accessory = RowAccessory.Chevron,
+            showDivider = false
+        ) {
             if (isLocked) onLockedActionAttempt() else onManageAppsClicked()
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginStart = context.dp(Space.XS)
-            }
         }
-        actions.addView(editButton)
-        actions.addView(appsButton)
+        editRow = editRowModel.view
+        appsRow = appsRowModel.view
+        actions.addView(editRow)
+        actions.addView(appsRow)
         expandedContainer.addView(actions)
         addView(expandedContainer)
     }
@@ -212,7 +223,7 @@ class GroupCardView(
         appCount = state.apps.size
         iconImage.setImageResource(state.group.icon.drawableRes())
         nameView.text = state.group.name
-        nameView.setTextColor(if (state.group.enabled) Palette.TEXT_PRIMARY else Palette.TEXT_MUTED)
+        nameView.setTextColor(if (state.group.enabled) Palette.TEXT_PRIMARY else Palette.TEXT_SECONDARY)
         metaView.text = buildString {
             append(
                 context.resources.getQuantityString(
@@ -224,7 +235,7 @@ class GroupCardView(
             append(" · ")
             append(context.getString(R.string.group_session_rule, state.group.sessionDurationMinutes))
         }
-        metaView.setTextColor(Palette.TEXT_MUTED)
+        metaView.setTextColor(Palette.TEXT_SECONDARY)
 
         toggle.setOnCheckedChangeListener(null)
         toggle.isChecked = state.group.enabled
@@ -289,8 +300,8 @@ class GroupCardView(
         } else {
             context.getString(R.string.group_view_apps, appCount)
         }
-        editButton.alpha = if (locked) 0.5f else 1f
-        appsButton.alpha = if (locked) 0.5f else 1f
+        editRow.alpha = if (locked) 0.5f else 1f
+        appsRow.alpha = if (locked) 0.5f else 1f
     }
 
     private fun renderApps(state: GroupLimitState) {
@@ -364,7 +375,7 @@ class GroupCardView(
         }
         chevron.animate()
             .rotation(if (isExpanded) 180f else 0f)
-            .setDuration(Motion.FAST)
+            .setDuration(Motion.BASE)
             .start()
     }
 }
