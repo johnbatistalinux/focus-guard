@@ -187,6 +187,23 @@ class FocusLimitsTest {
     }
 
     @Test
+    fun `FocusGroup effectiveDailyQuotaMinutes rounds non-divisible tapering smoothly`() {
+        val group = FocusGroup(
+            id = "social",
+            name = "Redes",
+            sessionDurationMinutes = 5,
+            dailyQuotaMinutes = 30,
+            taperingEnabled = true,
+            taperingTargetQuotaMinutes = 15,
+            taperingStartEpochDay = 100L
+        )
+        // 15 min reduction over 21 days -> day 1 is 15/21 = 0.71 (~1 min reduced)
+        assertEquals(29, group.effectiveDailyQuotaMinutes(101L))
+        assertEquals(23, group.effectiveDailyQuotaMinutes(110L))
+        assertEquals(15, group.effectiveDailyQuotaMinutes(121L))
+    }
+
+    @Test
     fun `FocusGroup quiet hours supports overnight and same day ranges`() {
         val overnight = FocusGroup(
             id = "social",

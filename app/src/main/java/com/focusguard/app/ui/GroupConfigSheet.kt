@@ -1,5 +1,6 @@
 package com.focusguard.app.ui
 
+import android.app.Dialog
 import android.content.Context
 import android.graphics.PorterDuff
 import android.os.Bundle
@@ -26,6 +27,7 @@ import com.focusguard.app.ui.design.TypeScale
 import com.focusguard.app.ui.design.button
 import com.focusguard.app.ui.design.groupedCard
 import com.focusguard.app.ui.design.segmentedControl
+import com.focusguard.app.ui.design.updateSegmentedControlSelection
 import com.focusguard.app.ui.design.dp
 import com.focusguard.app.ui.design.inputField
 import com.focusguard.app.ui.design.matchWrap
@@ -64,6 +66,10 @@ class GroupConfigSheet(
     private lateinit var presetsHost: LinearLayout
     private lateinit var quietStartHost: LinearLayout
     private lateinit var quietEndHost: LinearLayout
+    private var presetsControl: LinearLayout? = null
+    private var quietStartControl: LinearLayout? = null
+    private var quietEndControl: LinearLayout? = null
+    private var deleteConfirmDialog: Dialog? = null
     private val iconButtons = ArrayList<FrameLayout>()
     private lateinit var pauseSeekBar: SeekBar
     private lateinit var sessionSeekBar: SeekBar
@@ -330,7 +336,6 @@ class GroupConfigSheet(
 
     private fun renderPresets() {
         if (!::presetsHost.isInitialized) return
-        presetsHost.removeAllViews()
         val matched = FocusLimits.findMatchingPreset(
             mindfulPauseSec,
             sessionDurationMin,
@@ -338,10 +343,16 @@ class GroupConfigSheet(
             dailyQuotaMin
         )
         val presets = FocusPreset.entries
+        val selectedIndex = presets.indexOf(matched)
+        val existing = presetsControl
+        if (existing != null) {
+            updateSegmentedControlSelection(context, existing, selectedIndex)
+            return
+        }
         val control = segmentedControl(
             context,
             presets.map { it.title },
-            presets.indexOf(matched)
+            selectedIndex
         ) { index ->
             val preset = presets[index]
             mindfulPauseSec = preset.mindfulPauseSeconds
@@ -352,6 +363,7 @@ class GroupConfigSheet(
         }
         for (index in 0 until control.childCount) control.getChildAt(index).isEnabled = !isLocked
         if (isLocked) control.alpha = 0.5f
+        presetsControl = control
         presetsHost.addView(control)
     }
 
@@ -560,36 +572,54 @@ class GroupConfigSheet(
 
     private fun renderQuietStart() {
         if (!::quietStartHost.isInitialized) return
-        quietStartHost.removeAllViews()
         val presets = FocusLimits.QUIET_START_PRESETS
+        val selectedIndex = presets.indexOf(quietHoursStartMin)
+        val existing = quietStartControl
+        if (existing != null) {
+            updateSegmentedControlSelection(context, existing, selectedIndex)
+            return
+        }
         val control = segmentedControl(
             context,
             presets.map { FocusLimits.formatMinuteOfDay(it) },
-            presets.indexOf(quietHoursStartMin)
+            selectedIndex
         ) { index ->
             quietHoursStartMin = presets[index]
             renderQuietStart()
         }
         for (index in 0 until control.childCount) control.getChildAt(index).isEnabled = !isLocked
         if (isLocked) control.alpha = 0.5f
+        quietStartControl = control
         quietStartHost.addView(control)
     }
 
     private fun renderQuietEnd() {
         if (!::quietEndHost.isInitialized) return
-        quietEndHost.removeAllViews()
         val presets = FocusLimits.QUIET_END_PRESETS
+        val selectedIndex = presets.indexOf(quietHoursEndMin)
+        val existing = quietEndControl
+        if (existing != null) {
+            updateSegmentedControlSelection(context, existing, selectedIndex)
+            return
+        }
         val control = segmentedControl(
             context,
             presets.map { FocusLimits.formatMinuteOfDay(it) },
-            presets.indexOf(quietHoursEndMin)
+            selectedIndex
         ) { index ->
             quietHoursEndMin = presets[index]
             renderQuietEnd()
         }
         for (index in 0 until control.childCount) control.getChildAt(index).isEnabled = !isLocked
         if (isLocked) control.alpha = 0.5f
+        quietEndControl = control
         quietEndHost.addView(control)
+    }
+
+    override fun onStop() {
+        deleteConfirmDialog?.let { if (it.isShowing) it.dismiss() }
+        deleteConfirmDialog = null
+        super.onStop()
     }
 
     private fun updateQuietHoursHighlights() {
@@ -644,7 +674,7 @@ class GroupConfigSheet(
         if (canDelete) {
             footer.addView(
                 button(context, context.getString(R.string.group_config_delete), ButtonStyle.GHOST) {
-                    IosAlert.confirm(
+                    val dialog = IosAlert.confirm(
                         context,
                         context.getString(R.string.group_delete_title),
                         context.getString(R.string.group_delete_body),
@@ -652,7 +682,12 @@ class GroupConfigSheet(
                     ) {
                         onDelete?.invoke(group)
                         dismiss()
-                    }.show()
+                    }
+                    dialog.setOnDismissListener {
+                        if (deleteConfirmDialog === dialog) deleteConfirmDialog = null
+                    }
+                    deleteConfirmDialog = dialog
+                    dialog.show()
                 }.apply {
                     layoutParams = matchWrap().apply { topMargin = context.dp(Space.XS) }
                 }

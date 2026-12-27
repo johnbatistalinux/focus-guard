@@ -1,6 +1,7 @@
 package com.focusguard.app.ui
 
 import android.app.Activity
+import android.app.Dialog
 import android.content.Intent
 import android.graphics.PorterDuff
 import android.os.Build
@@ -51,6 +52,7 @@ class MainActivity : Activity() {
 
     private var currentTab: Int = TAB_TODAY
     private var isReady: Boolean = false
+    private val activeDialogs = ArrayList<Dialog>(2)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -79,6 +81,20 @@ class MainActivity : Activity() {
             return
         }
         refreshUi()
+    }
+
+    override fun onDestroy() {
+        for (dialog in activeDialogs.toList()) {
+            if (dialog.isShowing) dialog.dismiss()
+        }
+        activeDialogs.clear()
+        super.onDestroy()
+    }
+
+    private fun showDialog(dialog: Dialog) {
+        activeDialogs.add(dialog)
+        dialog.setOnDismissListener { activeDialogs.remove(dialog) }
+        dialog.show()
     }
 
     @Suppress("DEPRECATION")
@@ -266,9 +282,11 @@ class MainActivity : Activity() {
             return
         }
         val config = store.getConfig()
-        AnchorHabitSheet(this, config.selectedAnchorHabit) { habit ->
-            updateConfig(config.copy(selectedAnchorHabit = habit))
-        }.show()
+        showDialog(
+            AnchorHabitSheet(this, config.selectedAnchorHabit) { habit ->
+                updateConfig(config.copy(selectedAnchorHabit = habit))
+            }
+        )
     }
 
     private fun openCommitmentLockSheet() {
@@ -277,10 +295,12 @@ class MainActivity : Activity() {
             return
         }
         val config = store.getConfig()
-        CommitmentLockSheet(this) { days ->
-            val targetEpochDay = SystemTimeProvider.currentEpochDay() + days.toLong()
-            updateConfig(config.copy(commitmentLockUntilEpochDay = targetEpochDay))
-        }.show()
+        showDialog(
+            CommitmentLockSheet(this) { days ->
+                val targetEpochDay = SystemTimeProvider.currentEpochDay() + days.toLong()
+                updateConfig(config.copy(commitmentLockUntilEpochDay = targetEpochDay))
+            }
+        )
     }
 
     private fun openGroupConfigSheet(group: FocusGroup) {
@@ -290,21 +310,23 @@ class MainActivity : Activity() {
         }
         val config = store.getConfig()
         val locked = policyEngine.getSettingsLockStatus().isLocked
-        GroupConfigSheet(
-            this,
-            group,
-            isNewGroup = false,
-            isLocked = locked,
-            onSave = { updated ->
-                val list = config.getEffectiveGroups().toMutableList()
-                val index = list.indexOfFirst { it.id == updated.id }
-                if (index >= 0) list[index] = updated else list.add(updated)
-                saveGroups(config, list)
-            },
-            onDelete = { deleted ->
-                saveGroups(config, config.getEffectiveGroups().filter { it.id != deleted.id })
-            }
-        ).show()
+        showDialog(
+            GroupConfigSheet(
+                this,
+                group,
+                isNewGroup = false,
+                isLocked = locked,
+                onSave = { updated ->
+                    val list = config.getEffectiveGroups().toMutableList()
+                    val index = list.indexOfFirst { it.id == updated.id }
+                    if (index >= 0) list[index] = updated else list.add(updated)
+                    saveGroups(config, list)
+                },
+                onDelete = { deleted ->
+                    saveGroups(config, config.getEffectiveGroups().filter { it.id != deleted.id })
+                }
+            )
+        )
     }
 
     private fun openCreateGroupSheet() {
@@ -320,19 +342,21 @@ class MainActivity : Activity() {
             enabled = true,
             appIds = emptySet()
         )
-        GroupConfigSheet(
-            this,
-            newGroup,
-            isNewGroup = true,
-            isLocked = false,
-            onSave = { created ->
-                val list = config.getEffectiveGroups().toMutableList().apply { add(created) }
-                saveGroups(config, list)
-                if (created.appIds.isEmpty()) {
-                    openAppPickerSheet(created)
+        showDialog(
+            GroupConfigSheet(
+                this,
+                newGroup,
+                isNewGroup = true,
+                isLocked = false,
+                onSave = { created ->
+                    val list = config.getEffectiveGroups().toMutableList().apply { add(created) }
+                    saveGroups(config, list)
+                    if (created.appIds.isEmpty()) {
+                        openAppPickerSheet(created)
+                    }
                 }
-            }
-        ).show()
+            )
+        )
     }
 
     private fun openAppPickerSheet(group: FocusGroup) {
@@ -341,16 +365,18 @@ class MainActivity : Activity() {
             return
         }
         val config = store.getConfig()
-        AppPickerSheet(this, group, config, onAppsConfirmed = { selectedIds, allCustom ->
-            val list = config.getEffectiveGroups().map { other ->
-                if (other.id == group.id) {
-                    other.copy(appIds = selectedIds)
-                } else {
-                    other.copy(appIds = other.appIds - selectedIds)
+        showDialog(
+            AppPickerSheet(this, group, config, onAppsConfirmed = { selectedIds, allCustom ->
+                val list = config.getEffectiveGroups().map { other ->
+                    if (other.id == group.id) {
+                        other.copy(appIds = selectedIds)
+                    } else {
+                        other.copy(appIds = other.appIds - selectedIds)
+                    }
                 }
-            }
-            saveGroups(config, list, allCustom)
-        }).show()
+                saveGroups(config, list, allCustom)
+            })
+        )
     }
 
     private fun setGroupEnabled(group: FocusGroup, enabled: Boolean) {
@@ -370,21 +396,23 @@ class MainActivity : Activity() {
             notifyLockedAttempt()
             return
         }
-        IosAlert.confirm(
-            this,
-            getString(R.string.reset_today_title),
-            getString(R.string.reset_today_body),
-            getString(R.string.reset_today_action)
-        ) {
-            if (policyEngine.getSettingsLockStatus().isLocked) {
-                notifyLockedAttempt()
-                return@confirm
+        showDialog(
+            IosAlert.confirm(
+                this,
+                getString(R.string.reset_today_title),
+                getString(R.string.reset_today_body),
+                getString(R.string.reset_today_action)
+            ) {
+                if (policyEngine.getSettingsLockStatus().isLocked) {
+                    notifyLockedAttempt()
+                    return@confirm
+                }
+                store.resetTodayStats()
+                policyEngine.resetRuntimeState()
+                FocusAccessibilityService.notifyConfigUpdated()
+                refreshUi()
             }
-            store.resetTodayStats()
-            policyEngine.resetRuntimeState()
-            FocusAccessibilityService.notifyConfigUpdated()
-            refreshUi()
-        }.show()
+        )
     }
 
     private fun confirmResetAll() {
@@ -392,21 +420,23 @@ class MainActivity : Activity() {
             notifyLockedAttempt()
             return
         }
-        IosAlert.confirm(
-            this,
-            getString(R.string.reset_all_title),
-            getString(R.string.reset_all_body),
-            getString(R.string.reset_all_action)
-        ) {
-            if (policyEngine.getSettingsLockStatus().isLocked) {
-                notifyLockedAttempt()
-                return@confirm
+        showDialog(
+            IosAlert.confirm(
+                this,
+                getString(R.string.reset_all_title),
+                getString(R.string.reset_all_body),
+                getString(R.string.reset_all_action)
+            ) {
+                if (policyEngine.getSettingsLockStatus().isLocked) {
+                    notifyLockedAttempt()
+                    return@confirm
+                }
+                store.resetAllStats()
+                policyEngine.resetRuntimeState()
+                FocusAccessibilityService.notifyConfigUpdated()
+                refreshUi()
             }
-            store.resetAllStats()
-            policyEngine.resetRuntimeState()
-            FocusAccessibilityService.notifyConfigUpdated()
-            refreshUi()
-        }.show()
+        )
     }
 
     private fun saveGroups(
@@ -429,11 +459,13 @@ class MainActivity : Activity() {
     }
 
     private fun notifyLockedAttempt() {
-        IosAlert.notice(
-            this,
-            getString(R.string.lock_banner_title),
-            policyEngine.getSettingsLockStatus().reasonMessage ?: getString(R.string.lock_banner_title)
-        ).show()
+        showDialog(
+            IosAlert.notice(
+                this,
+                getString(R.string.lock_banner_title),
+                policyEngine.getSettingsLockStatus().reasonMessage ?: getString(R.string.lock_banner_title)
+            )
+        )
     }
 
     private fun toast(message: String) {

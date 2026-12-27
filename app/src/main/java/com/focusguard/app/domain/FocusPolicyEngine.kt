@@ -914,14 +914,20 @@ class FocusPolicyEngine(
 
         purgeExpiredBackgroundSessions(nowMs, today, config)
 
-        val activeGroups = config.getEffectiveGroups().filter { it.enabled }
-        val allActiveAppIds = activeGroups.flatMap { it.appIds }.toSet()
+        val effectiveGroups = config.getEffectiveGroups()
 
-        val activeOrPaused = (currentState as? EngineState.InActiveSession)
-            ?.takeIf { it.app.id in allActiveAppIds && it.remainingSessionSeconds > 0L }
-            ?: pausedSessionsByAppId.values.firstOrNull {
-                it.app.id in allActiveAppIds && it.remainingSessionSeconds > 0L
+        val activeState = currentState as? EngineState.InActiveSession
+        val activeOrPaused = if (activeState != null &&
+            activeState.remainingSessionSeconds > 0L &&
+            effectiveGroups.any { it.enabled && activeState.app.id in it.appIds }
+        ) {
+            activeState
+        } else {
+            pausedSessionsByAppId.values.firstOrNull { session ->
+                session.remainingSessionSeconds > 0L &&
+                    effectiveGroups.any { it.enabled && session.app.id in it.appIds }
             }
+        }
 
         if (activeOrPaused != null) {
             return SettingsLockStatus(
@@ -930,7 +936,8 @@ class FocusPolicyEngine(
             )
         }
 
-        for (group in activeGroups) {
+        for (group in effectiveGroups) {
+            if (!group.enabled) continue
             if (group.appIds.isNotEmpty() && group.isWithinQuietHours(minuteOfDay)) {
                 return SettingsLockStatus(
                     isLocked = true,

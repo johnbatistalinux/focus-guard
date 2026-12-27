@@ -620,6 +620,7 @@ fun segmentedControl(
         setPadding(context.dp(2), context.dp(2), context.dp(2), context.dp(2))
         background = Theme.box(Palette.SUNKEN, Radius.SEGMENT, density, Palette.CARD_BORDER, 1)
         layoutParams = matchWrap()
+        tag = selectedIndex
     }
     options.forEachIndexed { index, option ->
         val selected = index == selectedIndex
@@ -647,7 +648,7 @@ fun segmentedControl(
             minimumHeight = context.dp(34)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             setOnClickListener { view ->
-                if (index == selectedIndex) return@setOnClickListener
+                if (index == (track.tag as? Int)) return@setOnClickListener
                 view.hapticLight()
                 onSelect(index)
             }
@@ -655,6 +656,37 @@ fun segmentedControl(
         track.addView(segment)
     }
     return track
+}
+
+/**
+ * Updates the active segment styling of a [segmentedControl] in place without
+ * removing or recreating child views.
+ */
+fun updateSegmentedControlSelection(
+    context: Context,
+    track: LinearLayout,
+    selectedIndex: Int
+) {
+    if ((track.tag as? Int) == selectedIndex) return
+    track.tag = selectedIndex
+    val density = context.resources.displayMetrics.density
+    for (index in 0 until track.childCount) {
+        val segment = track.getChildAt(index) as? TextView ?: continue
+        val selected = index == selectedIndex
+        segment.setTextColor(if (selected) Palette.TEXT_PRIMARY else Palette.TEXT_SECONDARY)
+        segment.typeface = Theme.font(context, if (selected) Theme.WEIGHT_SEMIBOLD else Theme.WEIGHT_MEDIUM)
+        segment.background = if (selected) {
+            Theme.box(
+                Palette.ELEVATED,
+                Radius.SEGMENT,
+                density,
+                Palette.CARD_BORDER,
+                Theme.hairlinePx()
+            )
+        } else {
+            null
+        }
+    }
 }
 
 fun inputField(

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.os.SystemClock
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -61,6 +62,10 @@ class BarrierView(
     private val blockValue: TextView
     private val blockMeta: TextView
     private var lastBlockValueSizeSp: Float = -1f
+    private var lastUnlockReason: BlockReason? = null
+    private var lastUnlockTargetRealtimeMs: Long = -1L
+    private var lastUnlockComputedAtMs: Long = -1L
+    private var lastUnlockClockText: String = ""
 
     // Bottom zone — Thumb-zone actions
     private val exitButton: Button
@@ -484,13 +489,13 @@ class BarrierView(
                 blockMeta.text = context.getString(R.string.overlay_block_quota_meta)
             }
             BlockReason.QUIET_HOURS_ACTIVE -> {
-                val unlockAt = unlockClockTime(action.remainingBlockSeconds)
+                val unlockAt = unlockClockTime(action.reason, action.remainingBlockSeconds)
                 applyBlockValueSize(BLOCK_CLOCK_SP)
                 blockValue.text = unlockAt
                 blockMeta.text = context.getString(R.string.overlay_block_quiet_meta, unlockAt)
             }
             BlockReason.COOLDOWN_ACTIVE -> {
-                val unlockAt = unlockClockTime(action.remainingBlockSeconds)
+                val unlockAt = unlockClockTime(action.reason, action.remainingBlockSeconds)
                 applyBlockValueSize(BLOCK_CLOCK_SP)
                 blockValue.text = formatClock(action.remainingBlockSeconds)
                 blockMeta.text = context.getString(R.string.overlay_block_cooldown_meta, unlockAt)
@@ -568,16 +573,37 @@ class BarrierView(
         }
     }
 
-    private fun unlockClockTime(remainingSeconds: Long): String = runCatching {
-        java.time.LocalTime.now()
-            .plusSeconds(remainingSeconds.coerceAtLeast(0L))
-            .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
-    }.getOrDefault("--:--")
+    private fun unlockClockTime(reason: BlockReason, remainingSeconds: Long): String {
+        val safeRemaining = remainingSeconds.coerceAtLeast(0L)
+        val nowRealtimeMs = SystemClock.elapsedRealtime()
+        val targetRealtimeMs = nowRealtimeMs + safeRemaining * 1000L
+        val cacheValid = lastUnlockClockText.isNotEmpty() &&
+            lastUnlockReason == reason &&
+            (nowRealtimeMs - lastUnlockComputedAtMs) in 0L until UNLOCK_CACHE_TTL_MS &&
+            kotlin.math.abs(targetRealtimeMs - lastUnlockTargetRealtimeMs) <= UNLOCK_TARGET_DRIFT_MS
+        if (cacheValid) {
+            return lastUnlockClockText
+        }
+        val formatted = runCatching {
+            java.time.LocalTime.now()
+                .plusSeconds(safeRemaining)
+                .format(CLOCK_FORMATTER)
+        }.getOrDefault("--:--")
+        lastUnlockReason = reason
+        lastUnlockTargetRealtimeMs = targetRealtimeMs
+        lastUnlockComputedAtMs = nowRealtimeMs
+        lastUnlockClockText = formatted
+        return formatted
+    }
 
     private companion object {
         const val COUNTER_SP = 72f
         const val READY_TITLE_SP = 28f
         const val BLOCK_CLOCK_SP = 56f
         const val BLOCK_WORD_SP = 40f
+        const val UNLOCK_CACHE_TTL_MS = 60_000L
+        const val UNLOCK_TARGET_DRIFT_MS = 2_000L
+        val CLOCK_FORMATTER: java.time.format.DateTimeFormatter =
+            java.time.format.DateTimeFormatter.ofPattern("HH:mm")
     }
 }

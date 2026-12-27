@@ -93,10 +93,11 @@ data class FocusGroup(
         if (safeTarget >= dailyQuotaMinutes || currentEpochDay <= taperingStartEpochDay) {
             return dailyQuotaMinutes
         }
+        val durationDays = FocusLimits.TAPERING_DURATION_DAYS.toLong()
         val elapsedDays = (currentEpochDay - taperingStartEpochDay)
-            .coerceIn(0L, FocusLimits.TAPERING_DURATION_DAYS.toLong())
+            .coerceIn(0L, durationDays)
         val totalReduction = dailyQuotaMinutes - safeTarget
-        val reductionToday = ((totalReduction * elapsedDays) / FocusLimits.TAPERING_DURATION_DAYS.toLong()).toInt()
+        val reductionToday = ((totalReduction * elapsedDays + (durationDays / 2L)) / durationDays).toInt()
         return (dailyQuotaMinutes - reductionToday).coerceIn(safeTarget, dailyQuotaMinutes)
     }
 

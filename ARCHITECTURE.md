@@ -110,7 +110,7 @@ The project enforces strict separation within a single root package and 4 cohesi
     - `FocusPreferencesStore.kt` — Ultra-light `SharedPreferences` implementation with in-memory caching, atomic batch commits, lazy daily reset, `consistencyBitmask` rollover, group icon migration, onboarding flag, and stats resets.
   - `service/`
     - `FocusAccessibilityService.kt` — Android `AccessibilityService` implementing the inverted foreground flow: event-driven entry (monitored app opened) and tick-sampled exit (1 Hz `getWindows()` snapshot resolved by `WindowExitArbiter`), plus the launcher/dashboard fast path, dynamic `packageNames` filtering, screen-off/unlock handling, `GLOBAL_ACTION_HOME`, barrier preview, and dashboard session termination.
-    - `OverlayController.kt` — Window lifecycle manager over `WindowManager` (`TYPE_ACCESSIBILITY_OVERLAY`), owning only attachment, `FLAG_KEEP_SCREEN_ON`, the floating pill flags (`FLAG_ALT_FOCUSABLE_IM`, zero insets fitting), `ensurePillAttached()` projection of the engine state, and pill self-healing when the OEM detaches the overlay.
+    - `OverlayController.kt` — Window lifecycle manager over `WindowManager` (`TYPE_ACCESSIBILITY_OVERLAY`), owning only attachment, `FLAG_KEEP_SCREEN_ON`, the floating pill flags (`FLAG_NOT_FOCUSABLE`, `FLAG_NOT_TOUCH_MODAL`, `SOFT_INPUT_ADJUST_NOTHING`, zero insets fitting), `ensurePillAttached()` projection of the engine state, and pill self-healing when the OEM detaches the overlay.
     - `DebugEventLog.kt` — Debug-only diagnostics ring buffer (last 100 entries + `Log.d("FocusGuard", …)`) behind a lazy message lambda; the branch is a `static final false` that R8 strips from release builds.
     - `BarrierView.kt` — Full-screen hierarchy shared by the mindful pause (4s breathing ring, quota gauge, progressive CTAs) and the strict hard block (live `mm:ss` countdown, one-line reason, single exit action). Bound in place on every tick.
     - `FloatingPillView.kt` — Compact session pill with monospaced countdown, session-progress track, tap-to-swap-side, and long-press early exit.
@@ -327,7 +327,7 @@ enum class BlockReason {
 - `BarrierView` is created once per barrier session and rebound in place every second; the breathing ring animator is paused/cancelled on `dismissAll()`.
 - The strict hard block reuses the same hierarchy but hides the ring, cue, quota gauge and session CTAs, leaving only a lock badge, the live countdown (or `Amanhã`), a one-line reason and the single exit action.
 - Preview mode (`renderPreview()`) reuses the real barrier with representative data and dismisses on any action, so the settings screen can validate the design without mutating engine state.
-- The floating pill keeps `FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCH_MODAL | FLAG_ALT_FOCUSABLE_IM` so IME windows never conflict with the session timer.
+- The floating pill keeps `FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCH_MODAL` with `SOFT_INPUT_ADJUST_NOTHING` and zero fit-insets so IME windows never push or hide the session timer.
 
 ### 7.5 Zero-Bloat Guardrails
 

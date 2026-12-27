@@ -8,12 +8,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
 import com.focusguard.app.data.FocusPreferencesStore
@@ -61,6 +63,8 @@ class FocusAccessibilityService : AccessibilityService() {
     private var cachedIsImeVisibleOnScreen = false
     private val cachedNonAppWindowIds = HashSet<Int>(8)
     private val windowPackageById = HashMap<Int, String>(32)
+    private val reusableAppPackages = ArrayList<String>(2)
+    private val reusableActiveWindowIds = HashSet<Int>(8)
 
     private var currentForegroundPackage: String? = null
     private var lastMonitoredPackage: String? = null
@@ -182,24 +186,34 @@ class FocusAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
-        policyEngine.onServiceStopped()
-        exitTracker.reset()
-        mainHandler.removeCallbacks(delayedDismissRunnable)
-        ticker.stop()
-        overlayController.dismissAll()
+        cleanupServiceState(resetPackageFilter = true)
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        cleanupServiceState(resetPackageFilter = true)
+        return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
         if (activeInstanceRef?.get() === this) {
             activeInstanceRef = null
         }
-        policyEngine.onServiceStopped()
         unregisterScreenStateReceiver()
+        cleanupServiceState(resetPackageFilter = false)
+        super.onDestroy()
+    }
+
+    private fun cleanupServiceState(resetPackageFilter: Boolean) {
+        policyEngine.onServiceStopped()
         exitTracker.reset()
+        currentForegroundPackage = null
+        lastMonitoredPackage = null
         mainHandler.removeCallbacks(delayedDismissRunnable)
         ticker.stop()
         overlayController.dismissAll()
-        super.onDestroy()
+        if (resetPackageFilter && ::store.isInitialized) {
+            runCatching { syncDynamicPackageFilter(forceTargetedOnly = true) }
+        }
     }
 
     private fun handleUserExitToHome() {
@@ -449,7 +463,8 @@ class FocusAccessibilityService : AccessibilityService() {
     private fun isMonitoredPackage(pkgName: String): Boolean {
         if (!::store.isInitialized) return false
         val config = store.getConfig()
-        return SocialAppCatalog.findByPackageName(pkgName, config.customApps) != null
+        val app = SocialAppCatalog.findByPackageName(pkgName, config.customApps) ?: return false
+        return config.findActiveGroupForApp(app.id) != null
     }
 
     /**
@@ -478,26 +493,22 @@ class FocusAccessibilityService : AccessibilityService() {
 
         var isImeVisible = imeFromOverlay
         var applicationWindowCount = 0
-        val applicationPackages = ArrayList<String>(2)
-        val activeRootPkg = runCatching { rootInActiveWindow?.packageName?.toString() }
-            .getOrNull()
-            ?.takeIf { it.isNotBlank() }
+        reusableAppPackages.clear()
+        reusableActiveWindowIds.clear()
+        val activeRootPkg = readNodePackageName(runCatching { rootInActiveWindow }.getOrNull())
         if (activeRootPkg != null && isSystemInputMethodPackage(activeRootPkg)) {
             isImeVisible = true
         }
 
-        val activeWindowIds = HashSet<Int>(interactiveWindows.size)
         for (window in interactiveWindows) {
             val winId = window.id
             if (winId >= 0) {
-                activeWindowIds.add(winId)
+                reusableActiveWindowIds.add(winId)
             }
             when (window.type) {
                 AccessibilityWindowInfo.TYPE_INPUT_METHOD -> isImeVisible = true
                 AccessibilityWindowInfo.TYPE_APPLICATION -> {
-                    val directPkg = runCatching { window.root?.packageName?.toString() }
-                        .getOrNull()
-                        ?.takeIf { it.isNotBlank() }
+                    val directPkg = readNodePackageName(runCatching { window.root }.getOrNull())
                     if (directPkg != null && winId >= 0) {
                         rememberWindowPackage(winId, directPkg, fromDirectRoot = true)
                     }
@@ -510,7 +521,7 @@ class FocusAccessibilityService : AccessibilityService() {
                             isImeVisible = true
                         } else if (!isAuxiliaryApplicationPackage(resolvedPkg)) {
                             applicationWindowCount++
-                            applicationPackages.add(resolvedPkg)
+                            reusableAppPackages.add(resolvedPkg)
                         }
                     } else {
                         applicationWindowCount++
@@ -518,22 +529,34 @@ class FocusAccessibilityService : AccessibilityService() {
                 }
                 else -> {
                     val otherPkg = (if (winId >= 0) windowPackageById[winId] else null)
-                        ?: runCatching { window.root?.packageName?.toString() }.getOrNull()
-                    if (!otherPkg.isNullOrBlank() && isSystemInputMethodPackage(otherPkg)) {
+                        ?: readNodePackageName(runCatching { window.root }.getOrNull())
+                    if (otherPkg != null && isSystemInputMethodPackage(otherPkg)) {
                         isImeVisible = true
                     }
                 }
             }
         }
         if (windowPackageById.isNotEmpty()) {
-            windowPackageById.keys.retainAll(activeWindowIds)
+            windowPackageById.keys.retainAll(reusableActiveWindowIds)
         }
         cachedIsImeVisibleOnScreen = isImeVisible
         return WindowExitArbiter.ForegroundSnapshot(
-            applicationPackages = applicationPackages,
+            applicationPackages = reusableAppPackages,
             applicationWindowCount = applicationWindowCount,
             isImeVisible = isImeVisible
         )
+    }
+
+    private fun readNodePackageName(node: AccessibilityNodeInfo?): String? {
+        if (node == null) return null
+        return try {
+            node.packageName?.toString()?.takeIf { it.isNotBlank() }
+        } finally {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                @Suppress("DEPRECATION")
+                runCatching { node.recycle() }
+            }
+        }
     }
 
     private fun rememberWindowPackage(windowId: Int, pkgName: String, fromDirectRoot: Boolean) {

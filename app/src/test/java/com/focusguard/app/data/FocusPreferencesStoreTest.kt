@@ -371,6 +371,30 @@ class FocusPreferencesStoreTest {
         assertEquals(15, loaded.sessionDurationMinutes)
     }
 
+    @Test
+    fun `serializacao de ids higieniza virgula sem quebrar nomes de grupo`() {
+        val customApp = TargetApp(
+            id = "custom,app",
+            displayName = "App, Teste",
+            packageNames = setOf("com.example,one"),
+            brandColorHex = "#0A84FF",
+            isCustom = true
+        )
+        val group = FocusGroup(
+            id = "grp_comma",
+            name = "Jogos, Vídeos",
+            appIds = setOf("custom,app")
+        )
+        store.saveConfig(FocusConfig(groups = listOf(group), customApps = listOf(customApp)))
+        store.invalidateConfigCache()
+
+        val loaded = store.getConfig()
+        assertEquals("Jogos, Vídeos", loaded.groups.single().name)
+        assertEquals(setOf("custom_app"), loaded.groups.single().appIds)
+        assertEquals("custom_app", loaded.customApps.single().id)
+        assertEquals(setOf("com.example_one"), loaded.customApps.single().packageNames)
+    }
+
     private class FakeKeyValueBackend : KeyValueBackend {
         private val stringSets = mutableMapOf<String, Set<String>>()
         private val ints = mutableMapOf<String, Int>()

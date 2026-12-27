@@ -122,7 +122,8 @@ class AppPickerSheet(
     }
 
     override fun onStop() {
-        searchDebounceRunnable?.let { mainHandler.removeCallbacks(it) }
+        searchDebounceRunnable = null
+        mainHandler.removeCallbacksAndMessages(null)
         backgroundExecutor.shutdownNow()
         super.onStop()
     }

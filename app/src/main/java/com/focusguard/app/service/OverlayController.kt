@@ -217,14 +217,8 @@ class OverlayController(
     }
 
     private fun showOrUpdateFloatingPill(remainingSeconds: Long) {
-        val attachedView = pillView?.takeIf { it.isAttachedToWindow }
-        if (pillView != null && attachedView == null) {
-            // WindowManager dropped the overlay (e.g. IME inset reconfiguration by the OEM):
-            // forget the stale instance so the next tick re-attaches a fresh one.
-            pillView = null
-            pillParams = null
-        }
-        val view = attachedView ?: createAndAttachFloatingPill() ?: return
+        ensurePillAttached()
+        val view = pillView ?: createAndAttachFloatingPill() ?: return
         view.bind(remainingSeconds)
     }
 

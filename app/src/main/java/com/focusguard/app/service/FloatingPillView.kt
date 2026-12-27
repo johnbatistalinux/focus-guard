@@ -28,6 +28,7 @@ class FloatingPillView(
     private val pillBackground: GradientDrawable
     private val timerText: TextView
     private var lastStateKey: Int = -1
+    private var lastRemainingSeconds: Long = -1L
     private var isEndingSoonNow: Boolean = false
 
     init {
@@ -79,6 +80,8 @@ class FloatingPillView(
 
     fun bind(remainingSeconds: Long) {
         val safeRemaining = remainingSeconds.coerceAtLeast(0L)
+        if (safeRemaining == lastRemainingSeconds) return
+        lastRemainingSeconds = safeRemaining
         val isEndingSoon = safeRemaining <= 30L
         val isUrgent = safeRemaining <= 10L
         val clockStr = formatClock(safeRemaining)

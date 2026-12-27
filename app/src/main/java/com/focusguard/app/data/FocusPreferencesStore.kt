@@ -126,6 +126,7 @@ class FocusPreferencesStore(
             commitmentLockUntilEpochDay = config.commitmentLockUntilEpochDay.coerceAtLeast(0L)
         )
         cachedConfig = immutableConfig
+        pruneUsageCache(immutableConfig)
 
         backend.editBatch {
             putStringSet(KEY_ENABLED_APP_IDS, immutableConfig.enabledAppIds)
@@ -422,12 +423,27 @@ class FocusPreferencesStore(
 
     private fun sanitizeField(value: String): String = value.replace("|", "_").replace("\n", " ").trim()
 
+    private fun sanitizeIdToken(value: String): String = sanitizeField(value).replace(",", "_")
+
+    private fun pruneUsageCache(config: FocusConfig) {
+        if (cachedUsageByApp.isEmpty()) return
+        val retainedKeys = HashSet<String>(config.groups.size * 2 + config.customApps.size)
+        for (group in config.groups) {
+            retainedKeys.add("group_${group.id}")
+            retainedKeys.addAll(group.appIds)
+        }
+        for (app in config.customApps) {
+            retainedKeys.add(app.id)
+        }
+        cachedUsageByApp.keys.retainAll(retainedKeys)
+    }
+
     private fun serializeGroups(groups: List<FocusGroup>): String {
         return groups.joinToString("\n") { group ->
             val cleanId = sanitizeField(group.id)
             val cleanName = sanitizeField(group.name)
             val cleanIcon = sanitizeField(group.iconKey)
-            val appIdsStr = group.appIds.joinToString(",") { sanitizeField(it) }
+            val appIdsStr = group.appIds.joinToString(",") { sanitizeIdToken(it) }
             "$cleanId|$cleanName|$cleanIcon|${group.enabled}|$appIdsStr|${group.mindfulPauseSeconds}|${group.sessionDurationMinutes}|${group.cooldownMinutes}|${group.dailyQuotaMinutes}|${group.progressivePauseEnabled}|${group.sharedQuota}|${group.taperingEnabled}|${group.taperingTargetQuotaMinutes}|${group.taperingStartEpochDay}|${group.quietHoursEnabled}|${group.quietHoursStartMinute}|${group.quietHoursEndMinute}"
         }
     }
@@ -491,9 +507,9 @@ class FocusPreferencesStore(
 
     private fun serializeCustomApps(apps: List<TargetApp>): String {
         return apps.joinToString("\n") { app ->
-            val cleanId = sanitizeField(app.id)
+            val cleanId = sanitizeIdToken(app.id)
             val cleanName = sanitizeField(app.displayName)
-            val pkgsStr = app.packageNames.joinToString(",") { sanitizeField(it) }
+            val pkgsStr = app.packageNames.joinToString(",") { sanitizeIdToken(it) }
             val cleanColor = sanitizeField(app.brandColorHex)
             "$cleanId|$cleanName|$pkgsStr|$cleanColor"
         }
